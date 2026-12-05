@@ -1,0 +1,111 @@
+{
+  "id": "level_06",
+  "title_key": "lvl_06_title",
+  "curator": "boris",
+  "grid": {
+    "width": 7,
+    "height": 7
+  },
+  "entry": {
+    "side": "bottom",
+    "new_act": true
+  },
+  "temp": {
+    "start": 60,
+    "step_cost": 6,
+    "warm_threshold": 25,
+    "enabled": true
+  },
+  "platform_start": {
+    "cells": [
+      [
+        0,
+        6
+      ],
+      [
+        1,
+        6
+      ]
+    ]
+  },
+  "portal": {
+    "cells": [
+      [
+        4,
+        0
+      ]
+    ],
+    "side": "top",
+    "active": true
+  },
+  "tiles": [
+    {
+      "pos": [
+        4,
+        4
+      ],
+      "type": "rotator",
+      "direction": "cw"
+    }
+  ],
+  "walls": [
+    {
+      "pos": [
+        2,
+        6
+      ],
+      "type": "solid",
+      "prop": "tech_crate"
+    },
+    {
+      "pos": [
+        1,
+        1
+      ],
+      "type": "solid",
+      "prop": "robo_arm"
+    },
+    {
+      "pos": [
+        6,
+        5
+      ],
+      "type": "solid",
+      "prop": "lab_rack"
+    },
+    {
+      "pos": [
+        3,
+        0
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    },
+    {
+      "pos": [
+        3,
+        1
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    },
+    {
+      "pos": [
+        5,
+        0
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    },
+    {
+      "pos": [
+        5,
+        1
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    }
+  ],
+  "buttons": [],
+  "lasers": []
+}

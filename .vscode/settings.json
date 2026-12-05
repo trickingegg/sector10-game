@@ -1,0 +1,28 @@
+{
+  "godotTools.editorPath.godot4": "G:\\programs\\Godot\\4.7.2\\Godot_v4.7.2-stable_win64.exe",
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "[gdscript]": {
+    "editor.insertSpaces": false,
+    "editor.tabSize": 4,
+    "editor.detectIndentation": false
+  },
+  "[json]": {
+    "editor.insertSpaces": true,
+    "editor.tabSize": 2
+  },
+  "search.exclude": {
+    "**/.godot": true,
+    "**/editor_data": true,
+    "**/*.import": false
+  },
+  "geminiMcp.taskCwd": "${workspaceFolder}",
+  "geminiMcp.maxWorkers": 2,
+  "files.associations": {
+    "*.tscn": "ini",
+    "*.tres": "ini",
+    "*.godot": "ini"
+  }
+}

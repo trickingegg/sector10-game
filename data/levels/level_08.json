@@ -1,0 +1,118 @@
+{
+  "id": "level_08",
+  "title_key": "lvl_08_title",
+  "curator": "boris",
+  "grid": {
+    "width": 7,
+    "height": 7
+  },
+  "entry": {
+    "side": "bottom",
+    "new_act": false
+  },
+  "temp": {
+    "start": 60,
+    "step_cost": 6,
+    "warm_threshold": 25,
+    "enabled": true
+  },
+  "platform_start": {
+    "cells": [
+      [
+        5,
+        5
+      ],
+      [
+        5,
+        6
+      ]
+    ]
+  },
+  "portal": {
+    "cells": [
+      [
+        3,
+        0
+      ]
+    ],
+    "side": "top",
+    "active": true
+  },
+  "tiles": [
+    {
+      "pos": [
+        5,
+        3
+      ],
+      "type": "rotator",
+      "direction": "ccw"
+    },
+    {
+      "pos": [
+        1,
+        2
+      ],
+      "type": "rotator",
+      "direction": "ccw"
+    },
+    {
+      "pos": [
+        6,
+        5
+      ],
+      "type": "rotator",
+      "direction": "ccw"
+    },
+    {
+      "pos": [
+        1,
+        4
+      ],
+      "type": "heater",
+      "bonus": 15
+    }
+  ],
+  "walls": [
+    {
+      "pos": [
+        3,
+        1
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        6,
+        1
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    },
+    {
+      "pos": [
+        1,
+        5
+      ],
+      "type": "solid",
+      "prop": "lab_rack"
+    },
+    {
+      "pos": [
+        4,
+        4
+      ],
+      "type": "solid",
+      "prop": "robo_arm"
+    },
+    {
+      "pos": [
+        3,
+        6
+      ],
+      "type": "solid",
+      "prop": "tech_crate"
+    }
+  ],
+  "buttons": [],
+  "lasers": []
+}

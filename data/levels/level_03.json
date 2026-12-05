@@ -1,0 +1,84 @@
+{
+  "id": "level_03",
+  "title_key": "lvl_03_title",
+  "curator": "alice",
+  "grid": {
+    "width": 6,
+    "height": 6
+  },
+  "entry": {
+    "side": "bottom",
+    "new_act": false
+  },
+  "temp": {
+    "start": 60,
+    "step_cost": 6,
+    "warm_threshold": 25,
+    "enabled": true
+  },
+  "platform_start": {
+    "cells": [
+      [
+        2,
+        5
+      ],
+      [
+        3,
+        5
+      ]
+    ]
+  },
+  "portal": {
+    "cells": [
+      [
+        0,
+        1
+      ]
+    ],
+    "side": "left",
+    "active": true
+  },
+  "tiles": [],
+  "walls": [
+    {
+      "pos": [
+        4,
+        3
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        2,
+        1
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        1,
+        5
+      ],
+      "type": "solid",
+      "prop": "pallet_boxes"
+    },
+    {
+      "pos": [
+        3,
+        4
+      ],
+      "type": "solid",
+      "prop": "work_desk"
+    },
+    {
+      "pos": [
+        5,
+        0
+      ],
+      "type": "solid",
+      "prop": "server_rack"
+    }
+  ],
+  "buttons": [],
+  "lasers": []
+}

@@ -1,0 +1,117 @@
+{
+  "id": "level_05",
+  "title_key": "lvl_05_title",
+  "curator": "alice",
+  "grid": {
+    "width": 7,
+    "height": 7
+  },
+  "entry": {
+    "side": "right",
+    "new_act": false
+  },
+  "temp": {
+    "start": 60,
+    "step_cost": 7,
+    "warm_threshold": 25,
+    "enabled": true
+  },
+  "platform_start": {
+    "cells": [
+      [
+        5,
+        4
+      ],
+      [
+        6,
+        4
+      ]
+    ]
+  },
+  "portal": {
+    "cells": [
+      [
+        0,
+        1
+      ]
+    ],
+    "side": "left",
+    "active": true
+  },
+  "tiles": [
+    {
+      "pos": [
+        4,
+        3
+      ],
+      "type": "heater",
+      "bonus": 15
+    },
+    {
+      "pos": [
+        0,
+        6
+      ],
+      "type": "void"
+    }
+  ],
+  "walls": [
+    {
+      "pos": [
+        5,
+        6
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        6,
+        3
+      ],
+      "type": "solid",
+      "prop": "server_rack"
+    },
+    {
+      "pos": [
+        6,
+        5
+      ],
+      "type": "solid",
+      "prop": "pallet_boxes"
+    },
+    {
+      "pos": [
+        1,
+        4
+      ],
+      "type": "solid",
+      "prop": "work_desk"
+    },
+    {
+      "pos": [
+        2,
+        3
+      ],
+      "type": "solid",
+      "prop": "coffee_station"
+    },
+    {
+      "pos": [
+        3,
+        2
+      ],
+      "type": "solid",
+      "prop": "work_desk"
+    },
+    {
+      "pos": [
+        5,
+        0
+      ],
+      "type": "solid",
+      "prop": "server_rack"
+    }
+  ],
+  "buttons": [],
+  "lasers": []
+}

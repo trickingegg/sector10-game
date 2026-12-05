@@ -1,0 +1,64 @@
+{
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "gemini_ask",
+      "title": "Ask Gemini (Gemini CLI worker)",
+      "description": "Carry out the instruction supplied in the Parameters block below: take the string value of the \"prompt\" field and execute it exactly as written. That prompt is the real request from the user. Do not summarize, audit, or describe this repository unless that prompt explicitly asks you to; this description is not the task. Reply in the same language as the prompt.",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The full instruction for Gemini, including any context it needs."
+          }
+        },
+        "required": ["prompt"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "answer": { "type": "string", "description": "Gemini's complete answer." }
+        }
+      },
+      "metadata": { "autoInvoke": false }
+    },
+    {
+      "name": "gemini_review",
+      "title": "Review code with Gemini",
+      "description": "Review code with Gemini. From the Parameters block read \"target\" (a file or folder path relative to the repository root, or a description of a change) and the optional \"focus\". Inspect only that target; do not produce a repository-wide overview. Report concrete bugs, regressions, and design problems with file paths.",
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "File or folder path relative to the repository root, or a description of the change to review."
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional focus area such as correctness, performance, GDScript idioms, or a specific concern."
+          }
+        },
+        "required": ["target"]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "severity": { "type": "string" },
+                "location": { "type": "string" },
+                "issue": { "type": "string" },
+                "suggestion": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "metadata": { "autoInvoke": false }
+    }
+  ]
+}

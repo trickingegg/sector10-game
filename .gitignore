@@ -1,0 +1,28 @@
+# Godot 4+ — кэш редактора и прочее
+.godot/
+/android/
+
+# Экспортированные сборки
+/build/
+/export/
+*.exe
+*.pck
+*.zip
+
+# Временные файлы редактора и ОС
+*.tmp
+*.translation
+*.import.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Локальные настройки VS Code (кроме проектных конфигов, они не игнорируются)
+.vscode/*.local.json
+
+.vscode/gemini-mcp/
+
+# Gemini CLI: состояние проекта и секреты
+.gemini/
+gcp-oauth.keys.json
+tokens.json

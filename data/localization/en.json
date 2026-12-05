@@ -1,0 +1,16 @@
+{
+  "lvl_01_title": "Test Drive Without Brakes",
+  "lvl_02_title": "Edge Catch",
+  "lvl_03_title": "Drywall On Sale",
+  "lvl_04_title": "Ninety Degree Turn",
+  "lvl_05_title": "Double Pirouette",
+  "lvl_06_title": "Dispatcher's Carousel",
+  "lvl_07_title": "Red Button",
+  "lvl_08_title": "Double Lock",
+  "lvl_09_title": "Reactor Bay",
+  "lvl_10_title": "Bunker Airlock",
+  "hud_temp_label": "Pizza temperature",
+  "hud_hint_comms": "COMMS [L]",
+  "hud_hint_restart": "RESTART [R]",
+  "hud_hint_undo": "UNDO [Z]"
+}

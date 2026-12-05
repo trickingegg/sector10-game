@@ -1,0 +1,149 @@
+{
+  "id": "level_10",
+  "title_key": "lvl_10_title",
+  "curator": "boris",
+  "grid": {
+    "width": 7,
+    "height": 7
+  },
+  "entry": {
+    "side": "left",
+    "new_act": false
+  },
+  "temp": {
+    "start": 60,
+    "step_cost": 7,
+    "warm_threshold": 25,
+    "enabled": true
+  },
+  "platform_start": {
+    "cells": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        1
+      ]
+    ]
+  },
+  "portal": {
+    "cells": [
+      [
+        6,
+        0
+      ]
+    ],
+    "side": "top",
+    "active": true
+  },
+  "tiles": [
+    {
+      "pos": [
+        1,
+        3
+      ],
+      "type": "rotator",
+      "direction": "cw"
+    },
+    {
+      "pos": [
+        4,
+        2
+      ],
+      "type": "rotator",
+      "direction": "ccw"
+    },
+    {
+      "pos": [
+        6,
+        2
+      ],
+      "type": "rotator",
+      "direction": "ccw"
+    },
+    {
+      "pos": [
+        2,
+        3
+      ],
+      "type": "heater",
+      "bonus": 15
+    },
+    {
+      "pos": [
+        3,
+        5
+      ],
+      "type": "heater",
+      "bonus": 15
+    }
+  ],
+  "walls": [
+    {
+      "pos": [
+        4,
+        4
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        6,
+        1
+      ],
+      "type": "fragile"
+    },
+    {
+      "pos": [
+        0,
+        2
+      ],
+      "type": "solid",
+      "prop": "tech_crate"
+    },
+    {
+      "pos": [
+        1,
+        0
+      ],
+      "type": "solid",
+      "prop": "lab_rack"
+    },
+    {
+      "pos": [
+        5,
+        1
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    },
+    {
+      "pos": [
+        5,
+        3
+      ],
+      "type": "solid",
+      "prop": "robo_arm"
+    },
+    {
+      "pos": [
+        3,
+        3
+      ],
+      "type": "solid",
+      "prop": "lab_rack"
+    },
+    {
+      "pos": [
+        4,
+        1
+      ],
+      "type": "solid",
+      "prop": "turret_stand"
+    }
+  ],
+  "buttons": [],
+  "lasers": []
+}
