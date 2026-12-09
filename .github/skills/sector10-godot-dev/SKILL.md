@@ -21,6 +21,19 @@ description: Разработка игры «Срочная доставка в 
 Сборка **portable** (рядом с exe лежит `_sc_`), поэтому `editor_data` живёт внутри
 каталога версии — на диск C ничего не пишется. Не переносить Godot на C: там мало места.
 
+## Roo и MCP
+
+- Конфиг серверов для Roo: `.roo/mcp.json` (проектный).
+- `godot` — включён, 14 инструментов, `alwaysAllow`: `get_godot_version`,
+  `get_project_info`, `list_projects`, `get_debug_output`.
+- `google-drive` — включён, но урезан чёрным списком `disabledTools` (~124 имени).
+  Доступны только читающие: `search`, `getDocumentInfo`, `readGoogleDoc`,
+  `getGoogleDocContent`, `listGoogleDocs`, `listFolder`, `readTextFile`.
+  Писать в Drive из Roo нельзя — пишущих инструментов нет.
+- Запуск игры и тестов: через терминал-инструмент Roo (аналог `execute_command`)
+  командами из раздела «Основные команды» ниже. Модель в Roo — отдельная от Copilot,
+  поэтому большие прогоны по-прежнему фильтруй через `Select-String -Pattern 'ИТОГ|FAIL|ERROR|PASS'`.
+
 Всегда используй **console**-вариант для CLI: у GUI-сборки нет stdout в PowerShell.
 
 ## Основные команды
@@ -34,6 +47,8 @@ $P = 'G:\Games\sector10_development'
 & $G --headless --path $P res://scenes/debug/test_solver.tscn    # солвер + undo после хода/поражения
 & $G --headless --path $P res://scenes/debug/test_stage2.tscn    # 3D-диорама: доска, платформа, HUD
 & $G --headless --path $P res://scenes/debug/test_stage3.tscn    # персонажи, диалоги, звук, лифт
+& $G --headless --path $P res://scenes/debug/test_stage4.tscn    # Этап 4: нарративные гейты
+& $G --headless --path $P res://scenes/debug/test_narrative.tscn # нарратив: комикс, интро, тосты, барки
 & $G --headless --path $P --quit-after 180 res://scenes/main/main.tscn  # smoke главной сцены
 & $G --path $P                                                  # запуск игры с окном
 ```
@@ -58,8 +73,13 @@ $P = 'G:\Games\sector10_development'
 сериализованном виде равен 16 (клавиатура) и 32 (мышь) — это штатные значения 4.7,
 не ошибка. Проверка: `InputMap.event_is_action(ev, "move_up")`.
 
-Вне Input Map (читаются напрямую в `main.gd`): `L` — связь/диалог, `M` — mute,
-`[`/`]` — debug-переключение уровней, `Enter` — финальный оверлей.
+Вне Input Map (читаются напрямую в `main.gd`): `L`/`JOY_BACK` — связь и диалог
+(интерком 1→2→1), `M` — mute, `[`/`]` — debug-переключение уровней,
+`Enter` — финальный оверлей. Комикс: `Space/Enter/ЛКМ/A` — следующий шаг
+текста, затем следующий кадр; `Esc/Start/B` — пропуск целиком.
+Компонент комикса отдаёт `page_started` / `panel_started` / `step_started` —
+через них цепляются будущая музыка страниц, озвучка (`voice_id`) и SFX-акценты
+(`sfx_id`).
 
 ## Незыблемые правила геймплея
 
@@ -112,6 +132,22 @@ $P = 'G:\Games\sector10_development'
 - Логика в `scripts/core/` не должна знать про сцены — только данные и `Vector2i`.
   Визуал и ввод живут в `scenes/` и `scripts/`.
 - Комментарии — по-русски, только там, где код не очевиден.
+- **Минимум нового кода.** Перед написанием пройди лестницу из
+  [`references/code-quality.md`](references/code-quality.md): «должно ли существовать →
+  уже есть в проекте → есть в Godot → есть зависимость → одна строка → минимум».
+  Инварианты геймплея при этом неприкосновенны — см. раздел «Неприкосновенное» там же.
+- **Нетривиальная логика оставляет тест.** Ветвление, цикл, парсер или новый скрипт —
+  один маленький тест в `tests/` или `scenes/debug/test_*.tscn`. Компромисс с известным
+  пределом помечается `# shortcut: <предел>, <когда переделать>`.
+
+### Рецепты запросов (у ponytail это слэш-команды, здесь — фразы)
+
+| Скажи | Что получишь |
+|---|---|
+| «проведи ревью по code-quality» (+ «только дифф» / «ветку») | находки по 7 категориям, каждая: что делает, что сломается, как чинить, цена пропуска |
+| «аудит на преждевременный код» | карта данных + находки по всему репозиторию, отсортированные по важности |
+| «разбери shortcut» | список маркеров `# shortcut:`, какие устарели, что удалить вместе с ними |
+| «ponytail ultra» / «обычный режим» | ужесточить/снять режим минимального кода на сессию |
 
 ## Ловушки этой среды (важно)
 
@@ -144,6 +180,28 @@ $P = 'G:\Games\sector10_development'
 10. PowerShell: **бэктики** ломают парсинг двойных кавычек, а `Join-Path $P $arr`
     со массивом склеивает элементы через `\`. Не оставляй пустых ветвей в
     `grep`-паттернах (`^(foo)?`) — такой регексп матчит всё.
+11. **Контейнеры получают размер после layout-прохода.** `call_deferred` из
+    `_ready()` не гарантирует, что `_inner.size` уже не нулевой — код вёрстки
+    обязан иметь fallback (размер панели минус стилевые отступы) и/или
+    пересчитываться на `resized`. Иначе портреты схлопываются в 0 и подписи
+    уезжают к краю панели.
+12. **`position` у узла с анкорами пересчитывается движком.** Slide-in у
+    `PanelContainer` анимируй через `offset_top/offset_bottom`, а не `position`:
+    твин по `position` выглядит рабочим в логе, но кадр остаётся на месте.
+13. **`clip_text = true` у Label обнуляет минимальную высоту.** Внутри
+    `VBoxContainer` рядом с растягивающимся артом такой Label схлопывается в 0.
+    Задавай `custom_minimum_size` вручную и `clip_contents` у родителя.
+14. **Лямбда захватывает локальные переменные по значению.** Флаг из
+    `signal.connect(func(s): flag = s)` не обновится снаружи — пиши в поле класса.
+15. **`Control`-слот внутри контейнера не передаёт минимальный размер ребёнка.**
+    Ребёнок-`PanelContainer` с `PRESET_FULL_RECT` в таком слоте получает высоту
+    больше ячейки — и `clip_contents` срезает низ. Клади панель прямо в
+    `GridContainer`/`VBoxContainer`.
+16. **`SIZE_EXPAND_FILL` выдавливает соседей с минимумом 0.** Если у `Label`
+    рядом с растягивающимся артом не задан минимум (например, выставлен
+    `clip_text`), он схлопывается. Наоборот: ребёнок с `SIZE_FILL` получает
+    свой минимум первым, а `EXPAND_FILL` забирает остаток — это безопасный
+    способ отдать арту «что осталось».
 
 ## Справочники (читать по требованию)
 
@@ -151,18 +209,23 @@ $P = 'G:\Games\sector10_development'
 |---|---|
 | `references/project-structure.md` | ищешь, где что лежит; добавляешь новый файл или уровень |
 | `references/diorama.md` | трогаешь `board_3d.gd` / `platform_3d.gd`: камера, стены, пропсы, подогреватели |
-| `references/characters-audio.md` | портреты, диалоги, музыка, SFX, DJ-фильтр, бит-синхронизация |
+| `references/characters-audio.md` | портреты, диалоги, нарратив (комикс/интро/тосты/барки), музыка, SFX, low-pass |
 | `references/effects.md` | правишь искры, тряску камеры, акцент прицеливания; нужна пиксельная проверка |
 | `references/ui-flow.md` | HUD, оверлей лифта `[1.5]`, золотой пропуск, финальный оверлей |
 | `references/environment-traps.md` | звук, частицы, странный вывод консоли |
+| `references/code-quality.md` | пишешь, чинишь, рефакторишь или ревьюишь код: лестница «минимум нового кода», тесты, `# shortcut:`, неприкосновенные инварианты |
+| `references/ponytail-upstream.md` | сверка с оригиналом ponytail при его обновлении; в работе не нужен |
 
 ## Проверка перед коммитом
 
 1. `--headless --import` без ошибок.
-2. `--script res://tests/run_level_checks.gd` → exit 0, все уровни `OK`.
+2. `--script res://tests/run_level_checks.gd` → exit 0, все 11 уровней `OK`.
 3. `--headless ... res://scenes/debug/test_solver.tscn` → exit 0, «все проверки пройдены».
 4. `--headless ... res://scenes/debug/test_stage2.tscn` → exit 0, 214 проверок.
-5. `--headless ... res://scenes/debug/test_stage3.tscn` → exit 0, 162 проверки.
-6. `--headless --quit-after 180 res://scenes/main/main.tscn` → без `ERROR`/`SCRIPT ERROR`.
-7. `--path . res://scenes/main/main.tscn --quit-after 120` (с окном) → вообще без `WARNING`.
-8. Для новых эффектов — пиксельная проверка скриншотов (см. `references/effects.md`).
+5. `--headless ... res://scenes/debug/test_stage3.tscn` → exit 0, 163 проверки.
+6. `--headless ... res://scenes/debug/test_stage4.tscn` → exit 0, 39 проверок.
+7. `--headless ... res://scenes/debug/test_narrative.tscn` → exit 0, 100 проверок.
+8. `--headless --quit-after 180 res://scenes/main/main.tscn` → без `ERROR`/`SCRIPT ERROR`.
+9. `--path . res://scenes/main/main.tscn --quit-after 120` (с окном) → вообще без `WARNING`.
+10. Для новых эффектов и вёрстки — пиксельная проверка скриншотов
+    (см. `references/effects.md`).

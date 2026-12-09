@@ -46,13 +46,15 @@ together with portals into six acts.
 | Move | `W` `A` `S` `D` / arrow keys |
 | Undo | `Z` |
 | Restart room | `R` |
-| Comms log / dialogue | `L` |
+| Comms log / intercom (1 → 2 → 1) | `L` (or gamepad `Back`) |
 | Toggle mute | `M` |
 | Toggle camera | `C` |
 | Aim / highlight target | `Shift` or right mouse button |
 | Debug: previous / next level | `[` / `]` |
 | Elevator overlay: pick floor | `1` / `2` |
 | Dismiss final overlay | `Enter` |
+| Intro comic: next text step (then next panel) | `Space` / `Enter` / LMB / gamepad `A` |
+| Intro comic: skip the whole comic | `Esc` / gamepad `Start` / `B` |
 
 Movement is bound through the Input Map on physical keycodes, so it does not depend
 on the keyboard layout.
@@ -84,6 +86,7 @@ godot --headless --path . res://scenes/debug/test_solver.tscn
 godot --headless --path . res://scenes/debug/test_stage2.tscn
 godot --headless --path . res://scenes/debug/test_stage3.tscn
 godot --headless --path . res://scenes/debug/test_stage4.tscn
+godot --headless --path . res://scenes/debug/test_narrative.tscn
 godot --headless --path . --quit-after 180 res://scenes/main/main.tscn   # smoke test
 ```
 
@@ -92,23 +95,28 @@ godot --headless --path . --quit-after 180 res://scenes/main/main.tscn   # smoke
 | `run_level_checks.gd` | BFS route and remaining temperature for every level against the design doc | every level `OK` |
 | `test_solver.tscn` | solver, undo after a move and after a defeat | all checks pass |
 | `test_stage2.tscn` | 3D diorama: board, platform, HUD, heat visuals, spark exhaust, perimeter walls | 214 checks |
-| `test_stage3.tscn` | characters, portraits, dialogues, audio, elevator overlay | 162 checks |
+| `test_stage3.tscn` | characters, portraits, dialogues, audio, elevator overlay | 163 checks |
 | `test_stage4.tscn` | main screen integration and Input Map | 39 checks |
+| `test_narrative.tscn` | intro comic steps/layout, intros, entry toasts, radio barks, intercom low-pass, input gates | 93 checks |
 
 ## Project layout
 
 ```
-scripts/core/       grid_simulator.gd (all game rules), level_registry.gd, level_solver.gd
+scripts/core/       grid_simulator.gd (all game rules), level_registry.gd, level_solver.gd,
+                    narrative_data.gd (narrative JSON + speaker colors)
 scenes/main/        entry point and screen flow
 scenes/board/       board_3d.gd: grid, walls, props, portals, heaters
 scenes/platform/    platform_3d.gd: platform, coils, sparks, aim highlight
-scenes/ui/          HUD, dialogue box, start screen
-scenes/audio/       audio manager (music, SFX, beat sync)
+scenes/ui/          HUD, dialogue box, narration box (intro/intercom), corner toast, start screen
+scenes/             intro_comic.gd: fully opaque 2-page intro comic
+scenes/audio/       audio manager (music, SFX, beat sync, aim/intercom low-pass)
 scenes/debug/       headless test scenes
 scripts/ui/         portraits
 data/levels/        level definitions (JSON, 0-based coordinates)
 data/localization/  ru / en strings
-data/dialogues/     dialogue scripts
+data/dialogues/     starter radio dialogues (proto_dialogues.json)
+data/narrative/     narrative.json, barks.json, comic.json
+assets/comic/       panel_01..08.png (procedural placeholders are used when missing)
 tests/              level and stage checks
 docs/               export guide, simulator reference, AI integration notes
 ```
