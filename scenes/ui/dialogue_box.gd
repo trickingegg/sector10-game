@@ -282,31 +282,18 @@ func show_dialogue(key: String) -> bool:
 	return true
 
 
-## Прячем элементы HUD, которые перекрываются с панелью диалога.
+## Прячем HUD целиком, пока открыта панель диалога.
 ##
-## HUD живёт в своём CanvasLayer, и хотя наш слой выше, его узлы рисуются
-## поверх из-за порядка добавления в дерево — портрет куратора и подписи
-## просвечивали сквозь панель. Прятать надёжнее, чем играть со слоями.
+## HUD живёт в отдельном CanvasLayer и рисуется поверх нашей панели из-за
+## порядка добавления в дерево. Скрываем сам слой: состояние детей (MuteLabel,
+## RealtimeBadge, AimFocus, оверлеи) остаётся нетронутым, и после диалога
+## HUD возвращается ровно таким, каким был.
 func _set_hud_hidden(hidden: bool) -> void:
 	if not is_inside_tree():
 		return
-	var hud := get_tree().get_first_node_in_group("game_hud")
-	if hud == null:
-		hud = get_parent().get_node_or_null("HUD") if get_parent() != null else null
-	if hud == null or not (hud is CanvasLayer):
-		return
-	var root := (hud as CanvasLayer).get_node_or_null("Root") as Control
-	if root == null:
-		return
-	for child in root.get_children():
-		var control := child as Control
-		if control == null:
-			continue
-		# Overlay-узлы (оверлеи поражения/победы) не трогаем — они управляются
-		# самим HUD и появляются только в своих состояниях.
-		if String(control.name).ends_with("Overlay"):
-			continue
-		control.visible = not hidden
+	var hud := get_parent().get_node_or_null("HUD") if get_parent() != null else null
+	if hud is CanvasLayer:
+		(hud as CanvasLayer).visible = not hidden
 
 
 ## Следующая реплика или мгновенная допечатка текущей.

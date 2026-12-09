@@ -455,6 +455,9 @@ func _check_main_integration() -> void:
 	_check("main: автодиалог level_01 показан после ИГРАТЬ",
 		box.is_open() and box.current_key() == "level_01")
 
+	# Комикс непрозрачен и забирает ввод целиком — игрок его пропускает.
+	await _close_comic(main)
+
 	# Во время диалога событие ввода доходит до контроллера, но хода не будет.
 	var sim0: GridSimulator = main.get("_sim")
 	var key0 := sim0.get_state_key()
@@ -546,6 +549,7 @@ func _check_elevator_flow() -> void:
 	var start: StartScreen = main.get_node("StartScreen")
 	start.press_play()
 	await get_tree().process_frame
+	await _close_comic(main)
 	box.skip()
 	await get_tree().process_frame
 
@@ -673,10 +677,20 @@ func _check_elevator_flow() -> void:
 	_check("финал: R начинает сессию заново с level_01",
 		(main.get("_sim") as GridSimulator).level_id == "level_01")
 	_check("финал: пропуск и тёплые доставки сброшены",
-		not bool(main.get("_golden_pass")) and int(main.get("_session_warm")) == 0)
+		not bool(main.get("_golden_pass"))
+			and (main.get("_warm_levels") as Dictionary).is_empty())
 
 	main.queue_free()
 	await get_tree().process_frame
+
+
+## Комикс перекрывает экран и блокирует ввод — тестовый поток должен его
+## закрыть так же, как это делает игрок перед первым ходом.
+func _close_comic(main: Node) -> void:
+	var comic: IntroComic = main.get_node_or_null("IntroComic")
+	if comic != null and comic.is_playing():
+		comic.skip()
+		await get_tree().create_timer(0.35).timeout
 
 
 func _key_event(keycode: int) -> InputEventKey:

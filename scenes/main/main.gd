@@ -49,8 +49,9 @@ var _aiming := false
 var _aim_dir: Vector2i = GridSimulator.DIR_UP
 ## Направление, для которого сейчас нарисован предпросмотр (ZERO = нет превью).
 var _preview_dir: Vector2i = Vector2i.ZERO
-var _session_stars := 0
-var _session_warm := 0
+## id уровня -> звёзды за прохождение. Суммы считаются отсюда, поэтому
+## повторная победа после Z не накручивает счётчик.
+var _level_stars: Dictionary = {}
 var _final_shown := false
 ## id уровня -> true, если доставка закончилась тёплой (>= 25°C).
 var _warm_levels: Dictionary = {}
@@ -162,9 +163,8 @@ func _update_realtime(delta: float) -> void:
 		return
 	if _final_shown or _hud.is_elevator_visible() or _hud.is_complete_visible():
 		return
-	if _dialogue != null and _dialogue.is_open():
-		return
-	if _narration != null and _narration.is_open():
+	# Комикс тоже пауза: иначе таймер 1.5 шёл бы под непрозрачным оверлеем.
+	if _is_overlay_open():
 		return
 	if not _gameplay_started:
 		return
@@ -187,12 +187,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _gameplay_started:
 		return
 
-	# Пока открыт радиодиалог, игровой ввод полностью заблокирован:
-	# реплики листает сам DialogueBox.
-	if _dialogue != null and _dialogue.is_open():
-		return
-	# Интро и интерком тоже забирают ввод (панель листает NarrationBox).
-	if _narration != null and _narration.is_open():
+	# Любой модальный оверлей (радиодиалог, интро/интерком, комикс) забирает
+	# ввод целиком — листает его сама панель.
+	if _is_overlay_open():
 		return
 
 	# Оверлей лифта забирает ввод: выбор этажа мышью или клавишами [1] / [2],
@@ -299,8 +296,7 @@ func _process_stick(_delta: float) -> void:
 	if _stick_dir != Vector2i.ZERO:
 		return
 	_stick_dir = dir
-	if not _gameplay_started or _dialogue.is_open() or _narration.is_open() \
-			or _comic.is_playing() or _hud.is_elevator_visible() \
+	if not _gameplay_started or _is_overlay_open() or _hud.is_elevator_visible() \
 			or _final_shown or _busy or _aiming or _sim == null:
 		return
 	if _sim.status != GridSimulator.Status.PLAYING:
@@ -324,26 +320,8 @@ func _debug_switch_allowed(event: InputEventKey, key: int) -> bool:
 ## Прицел: пока aim_hold зажат, направление только рисует траекторию.
 ## Отпустили aim_hold — рывок в последнее выбранное направление.
 func _update_aim() -> void:
-	if not _gameplay_started or _hud.is_elevator_visible():
-		if _aiming:
-			_aiming = false
-			_clear_preview()
-		_apply_aim_filter(false)
-		return
-	if _dialogue != null and _dialogue.is_open():
-		if _aiming:
-			_aiming = false
-			_clear_preview()
-		_apply_aim_filter(false)
-		return
-	if _narration != null and _narration.is_open():
-		if _aiming:
-			_aiming = false
-			_clear_preview()
-		_apply_aim_filter(false)
-		return
-
-	if _sim == null or _final_shown or _busy \
+	if not _gameplay_started or _hud.is_elevator_visible() or _is_overlay_open() \
+			or _sim == null or _final_shown or _busy \
 			or _sim.status != GridSimulator.Status.PLAYING:
 		if _aiming:
 			_aiming = false
@@ -394,13 +372,9 @@ func _show_dialogue_for_current() -> void:
 	if key.is_empty():
 		return
 	if _dialogue.show_dialogue(key):
-		_show_dialogue_once(key)
+		_shown_dialogues[key] = true
 		return
 	_narration.toggle_intercom(key)
-
-
-func _show_dialogue_once(key: String) -> void:
-	_shown_dialogues[key] = true
 
 
 func _level_key(index: int) -> String:
@@ -419,7 +393,7 @@ func _maybe_show_auto_dialogue(index: int) -> void:
 	if _shown_dialogues.has(key) or not _dialogue.has_dialogue(key):
 		return
 	if _dialogue.show_dialogue(key):
-		_show_dialogue_once(key)
+		_shown_dialogues[key] = true
 
 
 ## Вступительный диалог комнаты из narrative.json (2–4 реплики, с паузой).
@@ -546,12 +520,12 @@ func _on_defeat(reason: String) -> void:
 
 
 func _on_victory(res: GridSimulator.MoveResult) -> void:
-	_session_stars += res.stars
 	var warm := _sim.temp_enabled \
 		and _sim.current_temp_float >= float(_sim.temp_warm_threshold)
-	if warm:
-		_session_warm += 1
+	# Пишем по id уровня, а не инкрементом: Z на экране победы возвращает
+	# PLAYING, и повторное прохождение не должно начислять звёзды дважды.
 	_warm_levels[_sim.level_id] = warm
+	_level_stars[_sim.level_id] = res.stars
 	# Барк по итоговой температуре: 1–24 °C — холодная, 35 °C и выше — горячая.
 	if _sim.temp_enabled:
 		var temp := _sim.current_temp_float
@@ -619,6 +593,13 @@ func _warm_main_count() -> int:
 	return count
 
 
+func _stars_total() -> int:
+	var total := 0
+	for raw in _level_stars.values():
+		total += int(raw)
+	return total
+
+
 func _on_start_pressed(iso: bool) -> void:
 	_gameplay_started = true
 	if _board.is_iso() != iso:
@@ -650,9 +631,11 @@ func _on_elevator_floor(floor_id: String) -> void:
 func _do_undo() -> void:
 	if _sim == null:
 		return
-	_kill_anims()
+	# Сначала спрашиваем ядро: если откат запрещён (пустая история, заморозка),
+	# анимации не трогаем — иначе платформа застынет на середине хода.
 	if not _sim.undo():
 		return
+	_kill_anims()
 	_session_undos += 1
 	_final_shown = false
 	_sync_scene()
@@ -689,12 +672,11 @@ func _restart_bark_key() -> String:
 
 
 func _restart_session() -> void:
-	_session_stars = 0
-	_session_warm = 0
 	_session_moves = 0
 	_session_restarts = 0
 	_session_undos = 0
 	_warm_levels.clear()
+	_level_stars.clear()
 	_golden_pass = false
 	_final_shown = false
 	_room_restarts = 0
@@ -728,11 +710,10 @@ func _load_level(index: int, animate := true) -> void:
 	if animate:
 		_board.play_assembly()
 
-	var meta := _read_meta(path)
 	if _sim.level_id == SECRET_ID:
-		_hud.set_secret_level(str(meta.get("curator", "")))
+		_hud.set_secret_level(_sim.curator)
 	else:
-		_hud.set_level(index, str(meta.get("curator", "")))
+		_hud.set_level(index, _sim.curator)
 	_sync_temp()
 	_hud.hide_defeat()
 	_hud.hide_complete()
@@ -797,22 +778,9 @@ func _show_final() -> void:
 	_busy_elapsed = 0.0
 	_hud.hide_defeat()
 	_hud.hide_elevator()
-	_hud.show_complete(_session_stars, _warm_main_count(), MAIN_WARM.size(),
+	_hud.show_complete(_stars_total(), _warm_main_count(), MAIN_WARM.size(),
 		_golden_pass, _session_moves, _session_restarts, _session_undos)
 
 
 func _portal_exit_dir() -> Vector2i:
-	var dir: Vector2i = GridSimulator.DIR_UP
-	var found = GridSimulator.SIDE_TO_DIR.get(_sim.portal_side, null)
-	if found is Vector2i:
-		dir = found
-	return dir
-
-
-func _read_meta(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return {}
-	var parsed = JSON.parse_string(file.get_as_text())
-	file.close()
-	return parsed if parsed is Dictionary else {}
+	return GridSimulator.SIDE_TO_DIR.get(_sim.portal_side, GridSimulator.DIR_UP)

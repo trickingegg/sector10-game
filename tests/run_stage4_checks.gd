@@ -73,6 +73,19 @@ func _check_main_flow_and_counters() -> void:
 	box.skip()
 	_check("main: skip закрывает стартовый диалог", not box.is_open())
 
+	# Комикс непрозрачен и блокирует игру: ход под ним не проходит.
+	var comic: IntroComic = main.get_node("IntroComic")
+	_check("main: после ИГРАТЬ идёт интро-комикс", comic.is_playing())
+	var state_under_comic := sim.get_state_key()
+	main.call("_unhandled_input", _action_event("move_right"))
+	await get_tree().process_frame
+	_check("main: под комиксом ход не проходит",
+		sim.get_state_key() == state_under_comic
+			and int(main.get("_session_moves")) == 0)
+	comic.skip()
+	await get_tree().create_timer(0.35).timeout
+	_check("main: комикс закрыт по skip", not comic.is_playing())
+
 	var state_before_move := sim.get_state_key()
 	main.call("_unhandled_input", _action_event("move_right"))
 	await _wait_for_move(main)
