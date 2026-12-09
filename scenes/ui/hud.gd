@@ -511,12 +511,6 @@ func show_complete(stars: int, warm_deliveries: int, total_levels: int,
 	_complete_overlay.visible = true
 
 
-func show_golden_pass_notice() -> void:
-	_complete_title.text = "ЗОЛОТОЙ ПРОПУСК 1.5 ПОЛУЧЕН!\nМежэтажье зачищено"
-	_complete_stats.text = "Дальше — Этаж 2: ТЕСТОВЫЙ ПОЛИГОН"
-	_complete_overlay.visible = true
-
-
 # ------------------------------------------------------------- грузовой лифт
 
 ## Компактный оверлей перехода между этажами. «[2]» доступна всегда,
@@ -645,8 +639,6 @@ func _on_secret_pressed() -> void:
 		elevator_floor_selected.emit(FLOOR_SECRET)
 
 
-## Геймпад на лифте: направления переключают фокус, A/Cross нажимает кнопку,
-## B/Circle просит контроллер закрыть оверлей и показать текущую комнату.
 ## Геймпад на лифте: направления переключают фокус, A/Cross нажимает кнопку в
 ## фокусе. Клавиши [1]/[2] и Esc обрабатывает main.gd, чтобы выбор не зависел
 ## от того, оказался ли фокус на кнопке.

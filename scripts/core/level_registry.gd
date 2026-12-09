@@ -74,11 +74,6 @@ func index_of(id: String) -> int:
 	return -1
 
 
-func path_of(id: String) -> String:
-	var idx := index_of(id)
-	return "" if idx < 0 else level_paths[idx]
-
-
 ## Индекс в списке основных комнат, -1 для секретов.
 func main_index_of(id: String) -> int:
 	for i in range(main_paths.size()):

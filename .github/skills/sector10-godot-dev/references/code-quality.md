@@ -169,7 +169,7 @@
 
 1. `--headless --import` — без ошибок.
 2. `tests/run_level_checks.gd` — все 11 уровней `OK`.
-3. `test_solver`, `test_stage2` (214), `test_stage3` (163), `test_stage4` (39),
+3. `test_solver`, `test_stage2` (214), `test_stage3` (163), `test_stage4` (42),
    `test_narrative` (93) — exit 0 и ожидаемое число проверок.
 4. `--headless --quit-after 180 res://scenes/main/main.tscn` — без `ERROR`/`SCRIPT ERROR`.
 

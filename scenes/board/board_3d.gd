@@ -11,10 +11,8 @@ extends Node3D
 ## Маппинг координат: клетка (gx, gy) -> Vector3(gx, 0.0, gy).
 ## Клетка = 1.0, +X вправо, +Z вниз к камере, +Y вверх.
 ##
-## TODO (не Этап 2): визуал кнопок (B) и лазеров (L) — добавить в Этапе 3/4,
-## когда появятся уровни VII–X. В уровнях I–VI кнопок и лазеров нет.
-
-const SIDES: Array[String] = ["top", "bottom", "left", "right"]
+## Кнопки (B) и лазеры (L) ядро поддерживает, но уровни I–X их пока не содержат,
+## поэтому на доске они не рисуются — см. ревью A-находку B8.
 
 const TILE_SIZE := 0.96
 const TILE_THICK := 0.24
@@ -32,12 +30,8 @@ const FRAGILE_BASE_Y := FRAGILE_HEIGHT * 0.5
 const CAMERA_PITCH := -53.0
 const CAMERA_ISO_YAW := 45.0
 const CAMERA_DISTANCE := 26.0
-## Запасной размер, если габариты геометрии ещё неизвестны.
-const ORTHO_SIZE := 7.0
 ## Доля кадра, которую занимает содержимое по ограничивающей оси.
 const FIT_MARGIN := 0.76
-## Смещение содержимого вверх, чтобы нижняя строка HUD не перекрывала комнату.
-const FIT_UP_BIAS := 0.0
 
 ## Пружинистая сборка комнаты из пустоты (Этап 3).
 const ASSEMBLY_DROP := 3.5
@@ -942,8 +936,7 @@ func _build_heaters() -> void:
 		anchor.add_child(core)
 		_crystal(core, 0.15, 0.34, core_mat)
 		# Тёплое кольцо на полу под ячейкой.
-		var ring := _cylinder(anchor, 0.29, 0.02, Vector3(0.0, 0.05, 0.0), glow_mat)
-		ring.scale = Vector3(1.0, 1.0, 1.0)
+		_cylinder(anchor, 0.29, 0.02, Vector3(0.0, 0.05, 0.0), glow_mat)
 
 		anchor.visible = _sim.heaters.has(cell)
 		_heaters[cell] = anchor
@@ -1140,7 +1133,6 @@ func _update_camera() -> void:
 	_camera.rotation_degrees = Vector3(CAMERA_PITCH, rad_to_deg(yaw_rad), 0.0)
 
 	var target := origin + right * ((min_x + max_x) * 0.5) + up * ((min_y + max_y) * 0.5)
-	target -= up * (fit * FIT_UP_BIAS)
 	_cam_right = right
 	_cam_up = up
 	_cam_yaw_deg = rad_to_deg(yaw_rad)

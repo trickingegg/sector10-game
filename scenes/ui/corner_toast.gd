@@ -139,14 +139,6 @@ func is_visible_now() -> bool:
 	return _root.visible and _root.modulate.a > 0.01
 
 
-## Сколько миллисекунд осталось до готовности следующего барка.
-func bark_ready_in_msec() -> int:
-	if _last_bark_msec <= 0:
-		return 0
-	var left := BARK_COOLDOWN_MSEC - (Time.get_ticks_msec() - _last_bark_msec)
-	return maxi(left, 0)
-
-
 func root_hide() -> void:
 	_root.visible = false
 	_root.modulate.a = 0.0

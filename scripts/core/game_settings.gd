@@ -40,7 +40,6 @@ var _config := ConfigFile.new()
 func _ready() -> void:
 	_load()
 	_apply_window()
-	# Имя окна и иконка в заголовке — мелочь, но заметная.
 	if not _headless():
 		DisplayServer.window_set_min_size(MIN_SIZE)
 
@@ -102,10 +101,6 @@ func mode_label() -> String:
 	if _fullscreen:
 		return "Экран: Полный"
 	return "Экран: %s" % resolution_label(_resolution_index)
-
-
-func window_title() -> String:
-	return "Срочная доставка в Сектор-10"
 
 
 # ------------------------------------------------------------------- внутреннее

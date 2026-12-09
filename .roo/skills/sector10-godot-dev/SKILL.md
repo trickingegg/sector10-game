@@ -223,7 +223,7 @@ $P = 'G:\Games\sector10_development'
 3. `--headless ... res://scenes/debug/test_solver.tscn` → exit 0, «все проверки пройдены».
 4. `--headless ... res://scenes/debug/test_stage2.tscn` → exit 0, 214 проверок.
 5. `--headless ... res://scenes/debug/test_stage3.tscn` → exit 0, 163 проверки.
-6. `--headless ... res://scenes/debug/test_stage4.tscn` → exit 0, 39 проверок.
+6. `--headless ... res://scenes/debug/test_stage4.tscn` → exit 0, 42 проверки.
 7. `--headless ... res://scenes/debug/test_narrative.tscn` → exit 0, 100 проверок.
 8. `--headless --quit-after 180 res://scenes/main/main.tscn` → без `ERROR`/`SCRIPT ERROR`.
 9. `--path . res://scenes/main/main.tscn --quit-after 120` (с окном) → вообще без `WARNING`.
