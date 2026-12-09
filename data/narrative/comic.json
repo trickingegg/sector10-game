@@ -2,7 +2,7 @@
   "pages": [
     {
       "title": "Последний заказ",
-      "layout": "two_stacked",
+      "layout": "side_by_side",
       "bgm_hint": "comic_intro_theme",
       "panels": [
         {

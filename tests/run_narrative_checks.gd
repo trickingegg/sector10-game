@@ -192,7 +192,7 @@ func _check_comic_direct() -> void:
 			hooks_ok = false
 	_check("комикс: шаг несёт voice_id, sfx_id и bgm_hint", hooks_ok)
 	_check("комикс: у страницы есть раскладка из пресета",
-		comic.page_layout(0) == "two_stacked" and comic.page_layout(2) == "max_payne_mix")
+		comic.page_layout(0) == "side_by_side" and comic.page_layout(2) == "max_payne_mix")
 
 	comic.play()
 	_check("комикс: play() запускает с первого кадра",

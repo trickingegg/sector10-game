@@ -49,6 +49,17 @@ const PAGE_SLIDE := 0.35
 const HINT_TEXT := "[Space / Enter / ЛКМ / A] Далее • [Esc / Start] Пропустить"
 ## Боковые отступы PageHost (offset_left/offset_right в intro_comic.tscn).
 const PAGE_SIDE_MARGIN := 40.0
+## Ширина речевого облачка от ширины арта и отступ от края.
+const BUBBLE_WIDTH_RATIO := 0.52
+const BUBBLE_MARGIN := 12.0
+## Высота строки имени говорящего, внутренние отступы плашки и запас на
+## межстрочный интервал при расчёте высоты облачка.
+const NAME_BLOCK_H := 17.0
+const MARGIN_V := 17.0
+const TEXT_RESERVE_SLACK := 10.0
+## Размеры шрифта реплики от большего к меньшему: если облачко не помещается
+## по высоте, шрифт понижается ступенью.
+const BUBBLE_FONT_SIZES: Array[int] = [15, 14, 13, 12]
 
 ## Пресеты раскладки: строки сверху вниз, в строке — доли ширины кадров.
 ## `two_stacked` — два горизонтальных кадра друг над другом, верхний крупнее.
@@ -57,6 +68,8 @@ const LAYOUTS := {
 	"single": {"rows": [[1.0]]},
 	"two_stacked": {"rows": [[1.0], [1.0]], "row_ratios": [1.3, 1.0]},
 	"two_split": {"rows": [[1.2, 1.0]]},
+	## Два кадра во всю высоту, асимметрия 55 / 45.
+	"side_by_side": {"rows": [[1.22, 1.0]]},
 	"max_payne_mix": {"rows": [[1.0], [1.0, 1.0]], "row_ratios": [1.55, 1.0]},
 }
 const DEFAULT_LAYOUT := "two_stacked"
@@ -349,7 +362,7 @@ func _layout_rows(layout: String, panels: int) -> Array:
 		# Широкий кадр + два под ним; при двух кадрах — верх и узкая подпись,
 		# чтобы сохранить асимметрию пресета, а не две равные полосы.
 		return [[1.0], [1.0, 1.0]] if panels >= 3 else [[1.0], [1.0]]
-	if layout == "two_split":
+	if layout == "two_split" or layout == "side_by_side":
 		return [[1.0, 1.0]]
 	var spec: Dictionary = LAYOUTS.get(layout, LAYOUTS[DEFAULT_LAYOUT])
 	var rows: Array = (spec["rows"] as Array).duplicate(true)
@@ -430,8 +443,8 @@ func _build_frame(panel: Dictionary, refs: Dictionary) -> PanelContainer:
 	margin.add_theme_constant_override("margin_bottom", FRAME_PADDING)
 	frame.add_child(margin)
 
-	# Арт — свободный слой на всю карточку. Никаких подписей и облачков:
-	# текст рисует художник прямо на картинке.
+	# Арт заполняет карточку, поверх него — плашки реплик. `clip_contents`
+	# у арта держит облачка внутри кадра при любой раскладке.
 	var art := Control.new()
 	art.add_to_group("comic_art")
 	art.clip_contents = true
@@ -459,34 +472,395 @@ func _build_frame(panel: Dictionary, refs: Dictionary) -> PanelContainer:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.add_child(chip)
 
+	# Слой хвостов идёт ПЕРВЫМ среди плашек: облачка, добавленные позже,
+	# перекрывают основание хвоста своим фоном.
+	var tails := preload("res://scenes/ui/comic_bubble_tail.gd").new()
+	tails.name = "Tails"
+	art.add_child(tails)
+
+	var built: Dictionary = _build_plaques(panel.get("plaques", []))
+	for node in (built["nodes"] as Array):
+		art.add_child(node)
+
 	refs["art"] = art
 	refs["picture"] = picture
+	refs["tails"] = tails
 	refs["panel_index"] = index
 	refs["panel_title"] = str(panel.get("title", ""))
+	refs["bubbles"] = built["nodes"]
+	refs["labels"] = built["labels"]
+	refs["styles"] = built["styles"]
+	refs["boxes"] = built["boxes"]
+	refs["anchors"] = built["anchors"]
+	refs["full_texts"] = built["full_texts"]
 	return frame
 
 
-## Шаги = последовательность картинок кадра. Считаем, сколько их есть на диске,
-## и подмешиваем метаданные из JSON (`steps`), если художник их описал.
+## Шаги кадра: каждая картинка на диске — шаг. Текст берётся из `steps` JSON
+## (одна плашка на шаг); если шагов не описано, плашки дробятся по предложениям.
+## Шаг всегда ссылается на индекс плашки — оттуда берётся и полный текст,
+## по которому считается высота облачка.
 func _build_steps(panel: Dictionary) -> Array:
 	var index := int(panel.get("index", 0))
 	var count := maxi(1, _step_texture_count(index))
-	var raw = panel.get("steps", [])
-	var described: Array = raw if typeof(raw) == TYPE_ARRAY else []
+	var raw_steps = panel.get("steps", [])
+	var described: Array = raw_steps if typeof(raw_steps) == TYPE_ARRAY else []
+	var raw_plaques = panel.get("plaques", [])
+	var plaques: Array = raw_plaques if typeof(raw_plaques) == TYPE_ARRAY else []
 	var out: Array = []
-	for i in range(maxi(count, described.size())):
-		var meta: Dictionary = {}
-		if i < described.size() and typeof(described[i]) == TYPE_DICTIONARY:
-			meta = described[i]
-		out.append({
-			"index": i,
-			"kind": str(meta.get("kind", "panel")),
-			"text": str(meta.get("text", "")),
-			"voice_id": str(meta.get("voice_id", "")),
-			"sfx_id": str(meta.get("sfx_id", "")),
-			"bgm_hint": str(meta.get("bgm_hint", "")),
-		})
+	if not described.is_empty():
+		var last_plaque := maxi(0, plaques.size() - 1)
+		for i in range(maxi(count, described.size())):
+			var meta: Dictionary = {}
+			if i < described.size() and typeof(described[i]) == TYPE_DICTIONARY:
+				meta = described[i]
+			out.append({
+				"index": i,
+				"kind": str(meta.get("kind", "line")),
+				"text": str(meta.get("text", "")),
+				"voice_id": str(meta.get("voice_id", "")),
+				"sfx_id": str(meta.get("sfx_id", "")),
+				"bgm_hint": str(meta.get("bgm_hint", "")),
+				"plaque": mini(i, last_plaque),
+			})
+		return out
+	for i in range(plaques.size()):
+		var item = plaques[i]
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var plaque: Dictionary = item
+		var sentences := _split_sentences(NarrativeData.line_text(plaque))
+		var accumulated := ""
+		for s in range(sentences.size()):
+			var piece: String = sentences[s]
+			accumulated = piece if accumulated.is_empty() else accumulated + " " + piece
+			out.append({
+				"index": out.size(),
+				"kind": str(plaque.get("kind", "line")),
+				"text": accumulated,
+				"voice_id": str(plaque.get("voice_id", "")),
+				"sfx_id": str(plaque.get("sfx_id", "")),
+				"bgm_hint": "",
+				"plaque": i,
+			})
 	return out
+
+
+## Режем на предложения по . ! ? … с сохранением знаков; внутри парных кавычек
+## («…», „…“) не рвём, чтобы цитата не разваливалась на обрубки.
+func _split_sentences(text: String) -> Array:
+	var out: Array = []
+	var current := ""
+	var length := text.length()
+	var quote_depth := 0
+	for i in range(length):
+		var ch := text[i]
+		current += ch
+		if ch == "«" or ch == "„":
+			quote_depth += 1
+		elif ch == "»" or ch == "“":
+			quote_depth = maxi(0, quote_depth - 1)
+		if ch == "." or ch == "!" or ch == "?" or ch == "…":
+			if quote_depth > 0:
+				continue
+			var next_index := i + 1
+			var is_boundary := next_index >= length
+			if not is_boundary:
+				var next_char := text[next_index]
+				is_boundary = next_char == " " or next_char == "\n" or next_char == "\t"
+			if is_boundary and next_index < length and text[next_index] == "…":
+				is_boundary = false
+			if is_boundary:
+				var piece := current.strip_edges()
+				if not piece.is_empty():
+					out.append(piece)
+				current = ""
+	var tail := current.strip_edges()
+	if not tail.is_empty():
+		out.append(tail)
+	if out.is_empty():
+		out.append(text.strip_edges())
+	return out
+
+
+# ------------------------------------------------------------------- плашки
+
+## Плашки кадра. Речевые реплики с координатой рта получают облачко и хвост;
+## мысли и голос из динамика — прямоугольную подложку без хвоста.
+func _build_plaques(raw) -> Dictionary:
+	var nodes: Array = []
+	var labels: Array = []
+	var styles: Array = []
+	var boxes: Array = []
+	var anchors: Array = []
+	var full_texts: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return {"nodes": nodes, "labels": labels, "styles": styles,
+			"boxes": boxes, "anchors": anchors, "full_texts": full_texts}
+	var plaques: Array = raw
+	for i in range(plaques.size()):
+		var item = plaques[i]
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var plaque: Dictionary = item
+		var kind := str(plaque.get("kind", "line"))
+		var bubble := _build_bubble(plaque, kind)
+		var node := bubble["node"] as Control
+		node.modulate.a = 0.0
+		nodes.append(node)
+		labels.append(bubble["label"])
+		styles.append(kind)
+		boxes.append(str(plaque.get("box", "bottom-left")))
+		anchors.append(_tail_anchor(plaque))
+		full_texts.append(bubble["full_text"])
+	return {"nodes": nodes, "labels": labels, "styles": styles,
+		"boxes": boxes, "anchors": anchors, "full_texts": full_texts}
+
+
+## Координата острия хвоста в долях арта или Vector2(-1, -1), если хвоста нет.
+func _tail_anchor(plaque: Dictionary) -> Vector2:
+	var raw = plaque.get("tail", null)
+	if typeof(raw) != TYPE_ARRAY:
+		return Vector2(-1.0, -1.0)
+	var arr: Array = raw
+	if arr.size() < 2:
+		return Vector2(-1.0, -1.0)
+	var x = arr[0]
+	var y = arr[1]
+	if typeof(x) != TYPE_FLOAT and typeof(x) != TYPE_INT:
+		return Vector2(-1.0, -1.0)
+	if typeof(y) != TYPE_FLOAT and typeof(y) != TYPE_INT:
+		return Vector2(-1.0, -1.0)
+	return Vector2(clampf(float(x), 0.0, 1.0), clampf(float(y), 0.0, 1.0))
+
+
+## Облачко реплики: рамка, имя говорящего и текст, который меняется по шагам.
+func _build_bubble(plaque: Dictionary, kind: String) -> Dictionary:
+	var who := str(plaque.get("who", ""))
+	var accent := _speaker_color(who)
+	var is_speech := kind == "line" and _tail_anchor(plaque).x >= 0.0
+	var full_text := NarrativeData.line_text(plaque)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _bubble_style(kind, accent, is_speech))
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 9)
+	panel.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 2)
+	margin.add_child(column)
+
+	var name_label := Label.new()
+	name_label.text = NarrativeData.speaker_name(plaque)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_color_override("font_color", accent)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(name_label)
+
+	var text_label := Label.new()
+	text_label.text = ""
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_label.add_theme_font_size_override("font_size", BUBBLE_FONT_SIZES[0])
+	text_label.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(text_label)
+	return {"node": panel, "label": text_label, "full_text": full_text}
+
+
+## Показать текст шага в облачке и расставить облачка по площади арта.
+func _show_plaque_text(refs: Dictionary, plaque_index: int, text: String) -> void:
+	var bubbles: Array = refs.get("bubbles", [])
+	var labels: Array = refs.get("labels", [])
+	if plaque_index < 0 or plaque_index >= bubbles.size():
+		return
+	var node := bubbles[plaque_index] as Control
+	var label := labels[plaque_index] as Label if plaque_index < labels.size() else null
+	if label != null:
+		label.text = text
+	if node != null:
+		node.modulate.a = 1.0
+	_layout_bubbles(refs)
+
+
+## Расставить облачка по области арта и пересобрать хвосты. Высоту считаем по
+## полному тексту реплики, поэтому появление второго предложения не меняет
+## размер плашки и не сдвигает соседей.
+##
+## Первый кадр страницы ставится в том же кадре, что и сборка: контейнеры ещё
+## не посчитали размер арта (`size` нулевой), поэтому расчёт откладывается на
+## следующий кадр — иначе облачко остаётся нулевым и невидимым.
+func _layout_bubbles(refs: Dictionary) -> void:
+	var art := refs.get("art") as Control
+	if art == null:
+		return
+	if art.size.x <= 1.0 or art.size.y <= 1.0:
+		_layout_bubbles_later.call_deferred(refs)
+		return
+	var art_size := art.size
+	var nodes: Array = refs.get("bubbles", [])
+	var boxes: Array = refs.get("boxes", [])
+	var anchors: Array = refs.get("anchors", [])
+	var styles: Array = refs.get("styles", [])
+	var labels: Array = refs.get("labels", [])
+	var full_texts: Array = refs.get("full_texts", [])
+	var segments: Array = []
+	var placed: Array = []
+	var max_h := art_size.y - 2.0 * BUBBLE_MARGIN
+	for i in range(nodes.size()):
+		var node := nodes[i] as Control
+		if node == null:
+			continue
+		var label := labels[i] as Label if i < labels.size() else null
+		var kind := str(styles[i]) if i < styles.size() else "line"
+		var anchor: Vector2 = anchors[i]
+		var speech := kind == "line" and anchor.x >= 0.0
+		var bubble_w := art_size.x * BUBBLE_WIDTH_RATIO if speech \
+			else art_size.x - 2.0 * BUBBLE_MARGIN
+		# Плашка, получившая текст, должна быть видна: `modulate.a` снимаем
+		# здесь же, чтобы первый шаг не остался прозрачным до layout-прохода.
+		if label != null and not str(label.text).is_empty():
+			node.modulate.a = 1.0
+		var inner_w := maxf(60.0, bubble_w - 28.0)
+		var source_text := str(full_texts[i]) if i < full_texts.size() else ""
+		var bubble_h := max_h
+		if label != null and not source_text.is_empty():
+			bubble_h = _fit_bubble_font_for(label, source_text, inner_w, max_h)
+		node.custom_minimum_size = Vector2(bubble_w, bubble_h)
+		node.size = Vector2(bubble_w, bubble_h)
+		var pos := _bubble_position(str(boxes[i]), art_size,
+			Vector2(bubble_w, bubble_h))
+		pos = _avoid_overlap(pos, Vector2(bubble_w, bubble_h), placed, art_size)
+		placed.append(Rect2(pos, Vector2(bubble_w, bubble_h)))
+		node.position = pos
+		if anchor.x < 0.0:
+			continue
+		segments.append({
+			"anchor": Vector2(anchor.x * art_size.x, anchor.y * art_size.y),
+			"rect": Rect2(pos, Vector2(bubble_w, bubble_h)),
+			"color": _bubble_fill(kind),
+		})
+	var tails = refs.get("tails")
+	if tails != null:
+		(tails as Node).call("set_segments", segments)
+
+
+## Понижаем шрифт реплики, пока облачко не влезет в `max_h`.
+func _fit_bubble_font_for(label: Label, full_text: String, inner_w: float,
+		max_h: float) -> float:
+	var chrome := NAME_BLOCK_H + MARGIN_V + TEXT_RESERVE_SLACK
+	for size in BUBBLE_FONT_SIZES:
+		label.add_theme_font_size_override("font_size", size)
+		var text_h := _text_height(label, full_text, inner_w)
+		var total := chrome + text_h
+		if total <= max_h:
+			label.custom_minimum_size = Vector2(inner_w, text_h)
+			return total
+	label.add_theme_font_size_override(
+		"font_size", BUBBLE_FONT_SIZES[BUBBLE_FONT_SIZES.size() - 1])
+	var tight := maxf(1.0, max_h - chrome)
+	label.custom_minimum_size = Vector2(inner_w, tight)
+	return max_h
+
+
+## Высота автопереносимого текста по метрикам шрифта.
+func _text_height(label: Label, text: String, width: float) -> float:
+	if text.is_empty():
+		return 0.0
+	var font := label.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var font_size := label.get_theme_font_size("font_size")
+	if font_size <= 0:
+		font_size = ThemeDB.fallback_font_size
+	var line_height := font.get_height(font_size)
+	if line_height <= 0.0:
+		return 0.0
+	var span := font.get_multiline_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
+	return float(maxi(1, int(roundf(span / line_height)))) * line_height
+
+
+## Разводим облачка, которые иначе перекроют друг друга. Если над соседом
+## места нет — уводим вниз, но не за нижний край кадра; в крайнем случае
+## сдвигаем по горизонтали.
+func _avoid_overlap(pos: Vector2, bubble: Vector2, placed: Array,
+		art_size: Vector2) -> Vector2:
+	var rect := Rect2(pos, bubble)
+	for raw in placed:
+		var other: Rect2 = raw
+		if not rect.intersects(other, true):
+			continue
+		var above := other.position.y - bubble.y - 8.0
+		var below := other.end.y + 8.0
+		if above >= BUBBLE_MARGIN:
+			pos.y = above
+		elif below + bubble.y <= art_size.y - BUBBLE_MARGIN:
+			pos.y = below
+		else:
+			pos.x = clampf(other.end.x + 8.0, BUBBLE_MARGIN,
+				maxf(BUBBLE_MARGIN, art_size.x - bubble.x - BUBBLE_MARGIN))
+		rect = Rect2(pos, bubble)
+	return pos
+
+
+func _bubble_position(box: String, art_size: Vector2, bubble: Vector2) -> Vector2:
+	var left := BUBBLE_MARGIN
+	var right := art_size.x - bubble.x - BUBBLE_MARGIN
+	var bottom := art_size.y - bubble.y - BUBBLE_MARGIN
+	var top := BUBBLE_MARGIN
+	match box:
+		"bottom-right":
+			return Vector2(right, bottom)
+		"top-left":
+			return Vector2(left, top)
+		"top-right":
+			return Vector2(right, top)
+		"center":
+			return Vector2((art_size.x - bubble.x) * 0.5, (art_size.y - bubble.y) * 0.5)
+		_:
+			return Vector2(left, bottom)
+
+
+func _speaker_color(who: String) -> Color:
+	if who == "courier":
+		return Color("#FF6B7A")
+	return NarrativeData.speaker_color(who)
+
+
+func _bubble_fill(kind: String) -> Color:
+	if kind == "thought":
+		return Color(0.031, 0.043, 0.078, 0.94)
+	return Color(0.063, 0.082, 0.129, 0.97)
+
+
+## Речевое облачко — скруглённый прямоугольник; мысль и динамик — подложка
+## без рамки, чтобы не спорить с рисунком.
+func _bubble_style(kind: String, accent: Color, speech: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = _bubble_fill(kind)
+	if speech:
+		style.set_corner_radius_all(10)
+		style.border_width_left = 2
+		style.border_width_top = 2
+		style.border_width_right = 2
+		style.border_width_bottom = 2
+		style.border_color = Color(0.94, 0.96, 1.0, 0.86)
+	else:
+		style.set_corner_radius_all(0)
+		style.border_width_left = 0
+		style.border_width_top = 0
+		style.border_width_right = 0
+		style.border_width_bottom = 0
+	return style
 
 
 ## Сколько картинок-шагов у кадра: базовый + пронумерованные подряд.
@@ -523,7 +897,15 @@ func _open_panel(page_i: int, panel_i: int, animate: bool) -> void:
 	_update_header()
 
 
-## Показать шаг: сменить картинку кадра с мягким переходом.
+func _layout_bubbles_later(refs: Dictionary) -> void:
+	await get_tree().process_frame
+	var art := refs.get("art") as Control
+	if art == null or art.size.x <= 1.0 or art.size.y <= 1.0:
+		return
+	_layout_bubbles(refs)
+
+
+## Показать шаг: сменить картинку кадра и текст его плашки с мягким переходом.
 func _show_step(animate: bool = true) -> void:
 	var steps: Array = _steps[_page_index][_local_panel]
 	if _step_index < 0 or _step_index >= steps.size():
@@ -533,6 +915,16 @@ func _show_step(animate: bool = true) -> void:
 	if art != null and animate:
 		_fade_picture(art)
 	_set_picture(_page_index, _local_panel, _step_index)
+	# Текст реплики живёт в плашке кадра и меняется вместе с картинкой.
+	var page_refs: Array = _refs[_page_index]
+	if _local_panel < page_refs.size():
+		var refs: Dictionary = page_refs[_local_panel]
+		_show_plaque_text(refs, int(step.get("plaque", -1)),
+			str(step.get("text", "")))
+		# Подстраховка: если плашку включили до layout-прохода, раскладка
+		# повторится на следующем кадре.
+		if (refs.get("art") as Control).size.x <= 1.0:
+			_layout_bubbles_later.call_deferred(refs)
 	_steps_shown += 1
 	step_changed.emit(_page_index, _local_panel, _step_index, step.duplicate(true))
 	step_started.emit(_page_index, _local_panel, _step_index, step.duplicate(true))
