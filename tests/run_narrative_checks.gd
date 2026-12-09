@@ -166,7 +166,7 @@ func _check_comic_direct() -> void:
 		func(page: int, panel: int, step: int, data: Dictionary) -> void:
 			step_events.append([page, panel, step, data]))
 
-	# Описание сцены больше не шаг: картинка говорит сама за себя.
+	# Текст рисует художник: шаги — это картинки кадра, а не подписи.
 	var panel0 := comic.panel_steps(0, 0)
 	_check("комикс: кадр 1 раскрывается в несколько шагов", panel0.size() >= 2)
 	var no_description := true
@@ -175,35 +175,24 @@ func _check_comic_direct() -> void:
 		if str(step.get("kind", "")) == "description":
 			no_description = false
 	_check("комикс: описание сцены не выводится шагом", no_description)
-	var sentence_ok := false
+	var steps_ok := true
 	for raw_step in panel0:
 		var step: Dictionary = raw_step
-		if not str(step.get("new_text", "")).is_empty():
-			var text := str(step.get("new_text", ""))
-			sentence_ok = text.length() > 0
-			if not text.ends_with(".") and not text.ends_with("!") \
-					and not text.ends_with("?") and not text.ends_with("…") \
-					and not text.ends_with("»") and not text.ends_with(")"):
-				sentence_ok = false
-	_check("комикс: шаг реплики — целое предложение со знаком в конце", sentence_ok)
-	# Реплика-цитата «…«ЭЙ! СТОЯТЬ!»…» не должна рваться по «!» внутри кавычек.
-	# Кадр 7 теперь живёт на странице 3, кадр 1 этой страницы.
+		if str(step.get("kind", "")) != "thought" and str(step.get("text", "")).is_empty():
+			steps_ok = false
+	_check("комикс: шаг-картинка описывает, что на ней показано", steps_ok)
+	# Реплика-цитата «…«ЭЙ! СТОЯТЬ!»…» остаётся одним шагом.
 	var panel6 := comic.panel_steps(3, 0)
-	var quotes_ok := panel6.size() == 1
-	for raw_step in panel6:
-		var step: Dictionary = raw_step
-		var text := str(step.get("text", ""))
-		var opened := text.count("«") + text.count("„")
-		var closed := text.count("»") + text.count("“")
-		if opened != closed:
-			quotes_ok = false
-	_check("комикс: реплика в кавычках не рвётся на шаги", quotes_ok)
+	_check("комикс: кадр 7 — один шаг с цитатой", panel6.size() == 1)
 	var hooks_ok := true
 	for raw_step in panel0:
 		var step: Dictionary = raw_step
-		if not step.has("voice_id") or not step.has("sfx_id"):
+		if not step.has("voice_id") or not step.has("sfx_id") \
+				or not step.has("bgm_hint"):
 			hooks_ok = false
-	_check("комикс: шаг несёт voice_id и sfx_id", hooks_ok)
+	_check("комикс: шаг несёт voice_id, sfx_id и bgm_hint", hooks_ok)
+	_check("комикс: у страницы есть раскладка из пресета",
+		comic.page_layout(0) == "two_stacked" and comic.page_layout(2) == "max_payne_mix")
 
 	comic.play()
 	_check("комикс: play() запускает с первого кадра",
@@ -259,7 +248,7 @@ func _check_comic_direct() -> void:
 	# Видимость кадров меняет их минимальные размеры — даём layout устояться.
 	await get_tree().create_timer(0.25).timeout
 
-	# Вёрстка: кадры изолированы, текст не сжат и не вылезает за кадр.
+	# Вёрстка: кадры изолированы и не вылезают за страницу.
 	var geometry := _comic_geometry(comic)
 	_check("вёрстка: страница и кадры режут содержимое (clip_contents)",
 		bool(geometry.get("clip", false)))
@@ -269,8 +258,8 @@ func _check_comic_direct() -> void:
 		int(geometry.get("outside", -1)) == 0)
 	_check("вёрстка: у кадров есть внутренние отступы и они крупные",
 		bool(geometry.get("sized", false)))
-	_check("вёрстка: арт сохранён в пропорции 16:9 без обрезки",
-		bool(geometry.get("text_fits", false)))
+	_check("вёрстка: арт заполняет кадр без пустых полей",
+		bool(geometry.get("fills", false)))
 
 	await _check_comic_geometry_stability()
 
@@ -375,10 +364,10 @@ func _check_comic_geometry_stability() -> void:
 	var arts: Array = start.get("arts", [])
 	var arts_sane := arts.size() == 2
 	for raw in arts:
-		# Арт занимает всю ширину карточки: ~735 × 9/16 ≈ 413 px.
-		if float(raw) < 300.0:
+		# Кадр горизонтальный на всю ширину страницы: высота ~280–380 px.
+		if float(raw) < 200.0:
 			arts_sane = false
-	_check("комикс: у каждого кадра крупная область арта 16:9", arts_sane)
+	_check("комикс: у каждого кадра крупная область арта", arts_sane)
 
 	var boxes_changed := false
 	var arts_changed := false
@@ -417,18 +406,9 @@ func _comic_frame_state(comic: IntroComic) -> Dictionary:
 		var page := page_node as Control
 		if page == null or not page.visible:
 			continue
-		var grid: GridContainer = null
-		for child in page.get_children():
-			if child is MarginContainer:
-				for inner in child.get_children():
-					if inner is GridContainer:
-						grid = inner
-		if grid == null:
-			state["all_framed"] = false
-			continue
 		var boxes: Array = state["boxes"]
 		var arts: Array = state["arts"]
-		for frame_node in grid.get_children():
+		for frame_node in _page_frames(page):
 			var frame := frame_node as Control
 			if frame == null:
 				continue
@@ -442,12 +422,8 @@ func _comic_frame_state(comic: IntroComic) -> Dictionary:
 
 ## Высота области арта внутри карточки: первый Control внутри MarginContainer.
 func _comic_art_height(frame: Control) -> float:
-	for margin in frame.get_children():
-		for col in margin.get_children():
-			var art := col as Control
-			if art != null:
-				return art.size.y
-	return -1.0
+	var art := _frame_art(frame)
+	return art.size.y if art != null else -1.0
 
 
 ## Крутим advance(), пока не откроется нужное число кадров.
@@ -466,11 +442,11 @@ func _advance_until_all_steps(comic: IntroComic) -> void:
 		guard += 1
 
 
-## Геометрия видимой страницы: пересечения, выход за страницу, форма арта.
+## Геометрия видимой страницы: пересечения, выход за страницу, заполнение арта.
 ## Скрытые страницы не проходят layout, поэтому их не трогаем.
 func _comic_geometry(comic: IntroComic) -> Dictionary:
 	var result := {"clip": true, "overlaps": 0, "outside": 0,
-		"sized": true, "text_fits": true, "art_ratio": 0.0}
+		"sized": true, "fills": true, "art_ratio": 0.0}
 	var page_host := comic.get_node("Root/Stage/PageHost") as Control
 	if page_host == null:
 		result["clip"] = false
@@ -480,34 +456,27 @@ func _comic_geometry(comic: IntroComic) -> Dictionary:
 		if page == null or not page.visible:
 			continue
 		result["clip"] = bool(result["clip"]) and page.clip_contents
-		var grid: GridContainer = null
-		for child in page.get_children():
-			if child is MarginContainer:
-				for inner in child.get_children():
-					if inner is GridContainer:
-						grid = inner
-		if grid == null:
-			result["clip"] = false
+		var frames := _page_frames(page)
+		if frames.is_empty():
 			continue
 		var rects: Array = []
-		for frame_node in grid.get_children():
+		for frame_node in frames:
 			var frame := frame_node as Control
 			if frame == null or not frame.visible:
 				continue
 			result["clip"] = bool(result["clip"]) and frame.clip_contents
 			rects.append(frame.get_global_rect())
-			if frame.size.x < 200.0 or frame.size.y < 150.0:
+			if frame.size.x < 200.0 or frame.size.y < 120.0:
 				result["sized"] = false
-			# Арт: вписан целиком и держит 16:9 — текст его не сжимает.
-			for margin in frame.get_children():
-				for child in margin.get_children():
-					var art := child as Control
-					if art == null or art.size.x <= 1.0 or art.size.y <= 1.0:
-						continue
-					var ratio := art.size.x / art.size.y
-					result["art_ratio"] = ratio
-					if absf(ratio - 16.0 / 9.0) > 0.06:
-						result["text_fits"] = false
+			# Арт заполняет карточку: разница между рамкой и артом — только
+			# внутренние отступы, поэтому «полос» на экране нет.
+			var art := _frame_art(frame)
+			if art == null or art.size.x <= 1.0 or art.size.y <= 1.0:
+				result["fills"] = false
+				continue
+			result["art_ratio"] = art.size.x / art.size.y
+			if art.size.x < frame.size.x - 40.0 or art.size.y < frame.size.y - 40.0:
+				result["fills"] = false
 		var page_rect := page.get_global_rect()
 		for i in range(rects.size()):
 			if not _rect_inside(rects[i], page_rect):
@@ -516,6 +485,32 @@ func _comic_geometry(comic: IntroComic) -> Dictionary:
 				if _rects_overlap(rects[i], rects[j]):
 					result["overlaps"] = int(result["overlaps"]) + 1
 	return result
+
+
+## Кадры страницы: строки Layout → RowN → PanelContainer.
+func _page_frames(page: Control) -> Array:
+	var out: Array = []
+	for child in page.get_children():
+		if not (child is MarginContainer):
+			continue
+		for layout in child.get_children():
+			if not (layout is VBoxContainer):
+				continue
+			for row in layout.get_children():
+				for frame in row.get_children():
+					if frame is PanelContainer:
+						out.append(frame)
+	return out
+
+
+## Арт внутри карточки кадра.
+func _frame_art(frame: Control) -> Control:
+	for margin in frame.get_children():
+		for art in margin.get_children():
+			var control := art as Control
+			if control != null:
+				return control
+	return null
 
 
 ## Перекрытие «по-настоящему»: касание из-за пиксельного округления не считаем.
