@@ -46,9 +46,8 @@ const FADE_OUT_SKIP := 0.16
 const PANEL_FADE := 0.22
 const STEP_FADE := 0.20
 const PAGE_SLIDE := 0.35
-const HINT_TEXT := "[Space / Enter / ЛКМ / A] Далее • [Esc / Start] Пропустить"
 ## Боковые отступы PageHost (offset_left/offset_right в intro_comic.tscn).
-const PAGE_SIDE_MARGIN := 40.0
+const PAGE_SIDE_MARGIN := 16.0
 ## Ширина речевого облачка от ширины арта и отступ от края.
 const BUBBLE_WIDTH_RATIO := 0.52
 const BUBBLE_MARGIN := 12.0
@@ -77,9 +76,6 @@ const DEFAULT_LAYOUT := "two_stacked"
 @onready var _root: Control = $Root
 @onready var _stage: Control = $Root/Stage
 @onready var _page_host: Control = $Root/Stage/PageHost
-@onready var _page_title: Label = $Root/Stage/PageTitle
-@onready var _progress: Label = $Root/Stage/Progress
-@onready var _hint: Label = $Root/Stage/Hint
 
 ## Control-страницы.
 var _pages: Array = []
@@ -106,7 +102,6 @@ var _tween: Tween = null
 
 func _ready() -> void:
 	_build()
-	_hint.text = HINT_TEXT
 	_root.visible = false
 	_root.modulate.a = 0.0
 	get_viewport().size_changed.connect(_layout_stage)
@@ -464,16 +459,6 @@ func _build_frame(panel: Dictionary, refs: Dictionary) -> PanelContainer:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.texture = _panel_step_texture(index, 0)
 	art.add_child(picture)
-
-	var chip := Label.new()
-	chip.text = "%02d" % index
-	chip.position = Vector2(12.0, 4.0)
-	chip.add_theme_font_size_override("font_size", 26)
-	chip.add_theme_color_override("font_color", Color("#00E5FF"))
-	chip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	chip.add_theme_constant_override("outline_size", 6)
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.add_child(chip)
 
 	# Слой хвостов идёт ПЕРВЫМ среди плашек: облачка, добавленные позже,
 	# перекрывают основание хвоста своим фоном.
@@ -1089,14 +1074,10 @@ func _hide_page(page: Control) -> void:
 		page.position = Vector2.ZERO
 
 
+## Служебных подписей в комиксе нет: страница — только кадры и реплики.
+## Заголовок и счётчик остались в данных и сигналах, но не выводятся.
 func _update_header() -> void:
-	var title := ""
-	if _page_index >= 0 and _page_index < _titles.size():
-		title = str(_titles[_page_index])
-	var layout := page_layout()
-	_page_title.text = "СТРАНИЦА %d • %s · %s" % [
-		_page_index + 1, title.to_upper(), layout.to_upper()]
-	_progress.text = "%d / %d" % [visible_panels(), panel_count()]
+	pass
 
 
 func _finish(skipped: bool, animate: bool = true) -> void:
