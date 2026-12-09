@@ -358,17 +358,19 @@ func _check_comic_geometry_stability() -> void:
 	await get_tree().process_frame
 
 	var start := _comic_frame_state(comic)
-	_check("комикс: все кадры страницы участвуют в layout сразу",
-		bool(start.get("all_framed", false))
-		and int(start.get("count", 0)) == 2)
+	# Кадры выезжают по очереди: на старте открыт и виден только первый.
+	_check("комикс: на старте виден только первый кадр страницы",
+		int(start.get("count", 0)) == 2
+			and int(start.get("visible", 0)) == 1)
 	var arts: Array = start.get("arts", [])
-	var arts_sane := arts.size() == 2
+	var arts_sane := not arts.is_empty()
 	for raw in arts:
-		# Кадр горизонтальный на всю ширину страницы: высота ~280–380 px.
 		if float(raw) < 200.0:
 			arts_sane = false
-	_check("комикс: у каждого кадра крупная область арта", arts_sane)
+	_check("комикс: у открытого кадра крупная область арта", arts_sane)
 
+	# Шагаем внутри первого кадра: кадр не должен ни сдвигаться, ни менять
+	# размер арта, пока выехал только он.
 	var boxes_changed := false
 	var arts_changed := false
 	var guard := 0
@@ -376,15 +378,18 @@ func _check_comic_geometry_stability() -> void:
 		comic.advance()
 		await get_tree().process_frame
 		await get_tree().process_frame
+		# Второй кадр выехал — его появление и есть ожидаемое изменение.
+		if comic.visible_panels() >= 2:
+			break
 		var now := _comic_frame_state(comic)
 		if now.get("boxes", []) != start.get("boxes", []):
 			boxes_changed = true
 		if now.get("arts", []) != start.get("arts", []):
 			arts_changed = true
 		guard += 1
-	_check("комикс: раскрытие текста не сдвигает кадры",
+	_check("комикс: смена реплик не сдвигает кадр",
 		not boxes_changed and guard > 0)
-	_check("комикс: раскрытие текста не сжимает арт", not arts_changed)
+	_check("комикс: смена реплик не сжимает арт", not arts_changed)
 
 	# Высота плашек фиксируется по полному тексту реплики: новое предложение
 	# не должно растягивать облачко или рамку мыслей.
@@ -397,10 +402,9 @@ func _check_comic_geometry_stability() -> void:
 
 ## Позиции и размеры кадров видимой страницы + высоты их областей арта.
 func _comic_frame_state(comic: IntroComic) -> Dictionary:
-	var state := {"boxes": [], "arts": [], "count": 0, "all_framed": true}
+	var state := {"boxes": [], "arts": [], "count": 0, "visible": 0}
 	var page_host := comic.get_node("Root/Stage/PageHost") as Control
 	if page_host == null:
-		state["all_framed"] = false
 		return state
 	for page_node in page_host.get_children():
 		var page := page_node as Control
@@ -412,8 +416,12 @@ func _comic_frame_state(comic: IntroComic) -> Dictionary:
 			var frame := frame_node as Control
 			if frame == null:
 				continue
-			state["all_framed"] = bool(state["all_framed"]) and frame.visible
 			state["count"] = int(state["count"]) + 1
+			# Кадры, ещё не вступившие в игру, прозрачны: место в раскладке они
+			# держат, но показанными не считаются.
+			if frame.modulate.a <= 0.01:
+				continue
+			state["visible"] = int(state["visible"]) + 1
 			boxes.append(frame.position)
 			boxes.append(frame.size)
 			arts.append(_comic_art_height(frame))

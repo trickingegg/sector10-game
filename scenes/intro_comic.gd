@@ -138,11 +138,14 @@ func play() -> void:
 	_opened_panels = 0
 	_steps_shown = 0
 	for i in range(_pages.size()):
+		# Кадры появляются по очереди, но свои места в раскладке держат сразу:
+		# `visible = false` выкинул бы кадр из контейнера и соседний растянулся
+		# бы на всю ширину, а при появлении всё бы прыгнуло.
 		for frame in _frames[i]:
 			var node := frame as Control
 			node.visible = true
-			node.modulate.a = 1.0
-		_reset_panel_picture(i)
+			node.modulate.a = 0.0
+		_reset_panel_text(i)
 		var page := _pages[i] as Control
 		page.visible = i == 0
 		page.position = Vector2.ZERO
@@ -496,52 +499,35 @@ func _build_frame(panel: Dictionary, refs: Dictionary) -> PanelContainer:
 	return frame
 
 
-## Шаги кадра: каждая картинка на диске — шаг. Текст берётся из `steps` JSON
-## (одна плашка на шаг); если шагов не описано, плашки дробятся по предложениям.
-## Шаг всегда ссылается на индекс плашки — оттуда берётся и полный текст,
-## по которому считается высота облачка.
+## Шаги кадра — по одному предложению каждой плашки, в порядке `plaques`.
+## Одно нажатие показывает ровно одно предложение: прежняя строка гаснет,
+## новая появляется. Картинка шага берётся из `panel_XX_N.png`, если она есть;
+## иначе кадр остаётся на базовом арте.
 func _build_steps(panel: Dictionary) -> Array:
 	var index := int(panel.get("index", 0))
-	var count := maxi(1, _step_texture_count(index))
-	var raw_steps = panel.get("steps", [])
-	var described: Array = raw_steps if typeof(raw_steps) == TYPE_ARRAY else []
+	var picture_count := maxi(1, _step_texture_count(index))
 	var raw_plaques = panel.get("plaques", [])
-	var plaques: Array = raw_plaques if typeof(raw_plaques) == TYPE_ARRAY else []
+	if typeof(raw_plaques) != TYPE_ARRAY:
+		return []
+	var plaques: Array = raw_plaques
 	var out: Array = []
-	if not described.is_empty():
-		var last_plaque := maxi(0, plaques.size() - 1)
-		for i in range(maxi(count, described.size())):
-			var meta: Dictionary = {}
-			if i < described.size() and typeof(described[i]) == TYPE_DICTIONARY:
-				meta = described[i]
-			out.append({
-				"index": i,
-				"kind": str(meta.get("kind", "line")),
-				"text": str(meta.get("text", "")),
-				"voice_id": str(meta.get("voice_id", "")),
-				"sfx_id": str(meta.get("sfx_id", "")),
-				"bgm_hint": str(meta.get("bgm_hint", "")),
-				"plaque": mini(i, last_plaque),
-			})
-		return out
 	for i in range(plaques.size()):
 		var item = plaques[i]
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
 		var plaque: Dictionary = item
 		var sentences := _split_sentences(NarrativeData.line_text(plaque))
-		var accumulated := ""
 		for s in range(sentences.size()):
-			var piece: String = sentences[s]
-			accumulated = piece if accumulated.is_empty() else accumulated + " " + piece
 			out.append({
 				"index": out.size(),
 				"kind": str(plaque.get("kind", "line")),
-				"text": accumulated,
+				"text": str(sentences[s]),
 				"voice_id": str(plaque.get("voice_id", "")),
 				"sfx_id": str(plaque.get("sfx_id", "")),
 				"bgm_hint": "",
 				"plaque": i,
+				# Шаги-картинки подхватываются только при наличии extra PNG.
+				"picture": mini(out.size(), picture_count - 1),
 			})
 	return out
 
@@ -676,18 +662,52 @@ func _build_bubble(plaque: Dictionary, kind: String) -> Dictionary:
 	return {"node": panel, "label": text_label, "full_text": full_text}
 
 
-## Показать текст шага в облачке и расставить облачка по площади арта.
-func _show_plaque_text(refs: Dictionary, plaque_index: int, text: String) -> void:
+## Сбросить реплики кадра (или всей страницы): пустой текст, скрытые плашки.
+## Вызывается при открытии кадра и на старте комикса — старые строки не «протекают».
+func _reset_panel_text(page_i: int, panel_i: int = -1) -> void:
+	if page_i < 0 or page_i >= _refs.size():
+		return
+	var page_refs: Array = _refs[page_i]
+	var from_index := 0
+	var to_index := page_refs.size()
+	if panel_i >= 0:
+		from_index = panel_i
+		to_index = panel_i + 1
+	for i in range(from_index, to_index):
+		if i >= page_refs.size():
+			continue
+		var refs: Dictionary = page_refs[i]
+		for label in (refs.get("labels", []) as Array):
+			var text_label := label as Label
+			if text_label != null:
+				text_label.text = ""
+		for node in (refs.get("bubbles", []) as Array):
+			var control := node as Control
+			if control != null:
+				control.visible = false
+				control.modulate.a = 0.0
+		var tails = refs.get("tails")
+		if tails != null:
+			(tails as Node).call("clear_segments")
+
+
+## Оставить видимой ровно одну плашку кадра и выставить ей текст шага.
+## Реплики идут по одному предложению: прежняя строка гаснет, новая появляется.
+func _show_only_plaque(refs: Dictionary, plaque_index: int, text: String) -> void:
 	var bubbles: Array = refs.get("bubbles", [])
 	var labels: Array = refs.get("labels", [])
-	if plaque_index < 0 or plaque_index >= bubbles.size():
-		return
-	var node := bubbles[plaque_index] as Control
-	var label := labels[plaque_index] as Label if plaque_index < labels.size() else null
-	if label != null:
-		label.text = text
-	if node != null:
-		node.modulate.a = 1.0
+	for i in range(bubbles.size()):
+		var node := bubbles[i] as Control
+		if node == null:
+			continue
+		var active := i == plaque_index
+		node.visible = active
+		node.modulate.a = 1.0 if active else 0.0
+		if not active:
+			continue
+		var label := labels[i] as Label if i < labels.size() else null
+		if label != null:
+			label.text = text
 	_layout_bubbles(refs)
 
 
@@ -887,11 +907,15 @@ func _open_panel(page_i: int, panel_i: int, animate: bool) -> void:
 	_local_panel = panel_i
 	_step_index = 0
 	_opened_panels += 1
+	# Кадр открывается в своей очереди: реплики предыдущего уже показаны,
+	# поэтому страница заполняется постепенно, а не показывает всё сразу.
+	_reset_panel_text(page_i, panel_i)
 	_set_picture(page_i, panel_i, 0)
-	# Кадры страницы видны сразу и держат свои места: по шагам меняется
-	# только картинка, поэтому сетка не «прыгает» и пустых провалов нет.
-	for raw_frame in frames:
-		_show_now(raw_frame as Control)
+	var frame := frames[panel_i] as Control
+	if animate:
+		_fade_in_later(frame, 0.0, PANEL_FADE)
+	else:
+		_show_now(frame)
 	panel_started.emit(page_i, panel_i, _panel_title(page_i, panel_i))
 	_show_step(animate)
 	_update_header()
@@ -905,21 +929,22 @@ func _layout_bubbles_later(refs: Dictionary) -> void:
 	_layout_bubbles(refs)
 
 
-## Показать шаг: сменить картинку кадра и текст его плашки с мягким переходом.
+## Показать шаг: одно предложение реплики. Видима только плашка этого шага —
+## прежняя строка гаснет, новая появляется на её месте.
 func _show_step(animate: bool = true) -> void:
 	var steps: Array = _steps[_page_index][_local_panel]
 	if _step_index < 0 or _step_index >= steps.size():
 		return
 	var step: Dictionary = steps[_step_index]
+	var picture_index := int(step.get("picture", 0))
 	var art := _current_art()
-	if art != null and animate:
+	if art != null and animate and picture_index > 0:
 		_fade_picture(art)
-	_set_picture(_page_index, _local_panel, _step_index)
-	# Текст реплики живёт в плашке кадра и меняется вместе с картинкой.
+	_set_picture(_page_index, _local_panel, picture_index)
 	var page_refs: Array = _refs[_page_index]
 	if _local_panel < page_refs.size():
 		var refs: Dictionary = page_refs[_local_panel]
-		_show_plaque_text(refs, int(step.get("plaque", -1)),
+		_show_only_plaque(refs, int(step.get("plaque", -1)),
 			str(step.get("text", "")))
 		# Подстраховка: если плашку включили до layout-прохода, раскладка
 		# повторится на следующем кадре.
