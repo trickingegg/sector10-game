@@ -17,6 +17,8 @@ const TITLE_CAM_ISO := "Камера: Изометрия 45°"
 @onready var _root: Control = $Root
 @onready var _play_button: Button = $Root/Card/Box/PlayButton
 @onready var _camera_button: Button = $Root/Card/Box/CameraButton
+@onready var _resolution_button: Button = $Root/Card/Box/ResolutionButton
+@onready var _fullscreen_button: Button = $Root/Card/Box/FullscreenButton
 
 var _open := true
 var _iso := false
@@ -26,8 +28,22 @@ var _started := false
 func _ready() -> void:
 	_play_button.pressed.connect(_on_play_pressed)
 	_camera_button.pressed.connect(_toggle_camera)
+	_resolution_button.pressed.connect(_cycle_resolution)
+	_fullscreen_button.pressed.connect(_toggle_fullscreen)
 	_play_button.grab_focus()
 	_update_camera_label()
+	_update_screen_labels()
+	var settings := _settings()
+	if settings != null and not settings.changed.is_connected(_update_screen_labels):
+		settings.changed.connect(_update_screen_labels)
+
+
+## Автолоад GameSettings. Берём через дерево, а не по глобальному имени:
+## так экран не ломается, если его открыли в изолированной тестовой сцене.
+func _settings() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_node_or_null("/root/GameSettings")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,3 +126,50 @@ func _toggle_camera() -> void:
 
 func _update_camera_label() -> void:
 	_camera_button.text = TITLE_CAM_ISO if _iso else TITLE_CAM_DIRECT
+
+
+# ------------------------------------------------------- разрешение и экран
+
+## Следующий пресет разрешения по кругу. В полноэкранном режиме кнопка
+## неактивна — размер экрана задаёт монитор, а не пресет.
+func _cycle_resolution() -> void:
+	var settings := _settings()
+	if settings == null or settings.is_fullscreen():
+		return
+	settings.cycle_resolution()
+	_update_screen_labels()
+
+
+func _toggle_fullscreen() -> void:
+	var settings := _settings()
+	if settings == null:
+		return
+	settings.toggle_fullscreen()
+	_update_screen_labels()
+
+
+func _update_screen_labels() -> void:
+	var settings := _settings()
+	if settings == null:
+		return
+	_resolution_button.text = "Разрешение: %s" % settings.resolution_label(
+		settings.resolution_index())
+	_resolution_button.disabled = settings.is_fullscreen()
+	_fullscreen_button.text = settings.mode_label()
+
+
+## Программный выбор разрешения (для тестов и геймпада).
+func set_resolution_index(index: int) -> void:
+	var settings := _settings()
+	if settings == null:
+		return
+	settings.set_resolution_index(index)
+	_update_screen_labels()
+
+
+func resolution_button_text() -> String:
+	return _resolution_button.text
+
+
+func fullscreen_button_text() -> String:
+	return _fullscreen_button.text
