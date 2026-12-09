@@ -75,6 +75,13 @@ var temp_enabled: bool = false
 var temp_start: int = 60
 var temp_step_cost: int = 0
 var temp_warm_threshold: int = 25
+## Минимум ходов до портала (BFS без таймера). -1 — не посчитан, тогда
+## звёзды считаются по старому правилу «тёплый / холодный».
+var par_moves: int = -1
+## Ниже этой температуры доставка холодная даже при коротком маршруте.
+var temp_cold_threshold: int = 20
+## Сделано ходов за забег; сбрасывается в restart().
+var moves_made: int = 0
 ## "turn" - цена хода в градусах, "realtime" - убыль по времени в tick_realtime().
 var temp_mode: String = "turn"
 var drain_per_sec: float = 0.0
@@ -141,6 +148,7 @@ func load_level(data: Dictionary) -> bool:
 	temp_warm_threshold = int(temp_cfg.get("warm_threshold", 25))
 	temp_mode = str(temp_cfg.get("mode", "turn"))
 	drain_per_sec = float(temp_cfg.get("drain_per_sec", 0.0))
+	temp_cold_threshold = int(temp_cfg.get("cold_threshold", 20))
 
 	start_cells.clear()
 	var start_cfg: Dictionary = data.get("platform_start", {})
@@ -226,6 +234,7 @@ func load_level(data: Dictionary) -> bool:
 
 
 func restart() -> void:
+	moves_made = 0
 	platform_cells = _copy_cells(start_cells)
 	current_temp = temp_start
 	current_temp_float = float(temp_start)
@@ -441,7 +450,7 @@ func simulate_move(dir: Vector2i, commit: bool = true) -> MoveResult:
 	elif res.entered_portal:
 		final_outcome = MoveOutcome.VICTORY
 		new_status = Status.VICTORY
-		res.stars = 3 if (not temp_enabled or new_temp >= temp_warm_threshold) else 1
+		res.stars = _stars_for(new_temp, moves_made + 1)
 
 	res.outcome = final_outcome
 	res.end_cells = _copy_cells(cur_cells)
@@ -450,6 +459,7 @@ func simulate_move(dir: Vector2i, commit: bool = true) -> MoveResult:
 
 	if commit:
 		undo_stack.append(create_snapshot())
+		moves_made += 1
 		platform_cells = _copy_cells(cur_cells)
 		current_temp = new_temp
 		current_temp_float = new_temp_float
@@ -461,6 +471,23 @@ func simulate_move(dir: Vector2i, commit: bool = true) -> MoveResult:
 		status = new_status
 
 	return res
+
+
+## Звёзды за доставку.
+##
+## Основной критерий — перерасход ходов относительно par_moves (минимум BFS):
+## уложился в минимум — 3★, опоздал хотя бы на ход — 2★. Температура остаётся
+## страховкой: замёрзшая в холодной зоне пицца (<= cold_threshold) даёт 1★
+## независимо от маршрута. Без известного par_moves работает старое правило
+## «тёплый / холодный», чтобы синтетические уровни в тестах не меняли счёт.
+func _stars_for(final_temp: int, moves: int) -> int:
+	if temp_enabled and final_temp <= temp_cold_threshold:
+		return 1
+	if par_moves < 0:
+		if not temp_enabled or final_temp >= temp_warm_threshold:
+			return 3
+		return 1
+	return 3 if moves <= par_moves else 2
 
 
 # Ключ состояния для BFS-солвера (платформа канонизирована)

@@ -64,6 +64,7 @@ func _init() -> void:
 	_check_heaters()
 	_check_realtime()
 	_check_realtime_undo_abuse()
+	_check_star_rating()
 
 	print("---")
 	if _failures == 0:
@@ -348,6 +349,65 @@ func _check_realtime_undo_abuse() -> void:
 		_fail("realtime: undo после DEFEAT_VOID не вернул PLAYING")
 		return
 	print("undo в realtime откатывает позицию, но не таймер и не бонус: OK")
+
+
+## Звёзды: оптимальный маршрут — 3★, перерасход — 2★, холодная зона — 1★.
+func _check_star_rating() -> void:
+	print("=== Звёзды: par_moves и температура ===")
+	# --script не поднимает автолоады, поэтому par считаем тем же солвером,
+	# которым его считает LevelRegistry.load_simulator().
+	var data := _read_json("res://data/levels/level_03.json")
+	var sim := GridSimulator.new()
+	if not sim.load_level(data):
+		_fail("звёзды: level_03 не загрузился")
+		return
+	sim.par_moves = LevelSolver.solve_level(data, true).min_moves
+	_expect_stars(sim.par_moves == 5, "par_moves level_03 = 5 (BFS)", str(sim.par_moves))
+
+	var res := _play_route(sim, EXPECTED["level_03"]["route"])
+	_expect_stars(res.outcome == GridSimulator.MoveOutcome.VICTORY and res.stars == 3,
+		"эталонный маршрут даёт 3★", "%d★" % res.stars)
+
+	# Таблица правила на реальном уровне: 6 ходов при par 5 и ещё тёплой
+	# пицце (30 - 6 = 24 °C... ниже 20 не падает) — перерасход даёт 2★.
+	var extra := GridSimulator.new()
+	extra.load_level(data)
+	extra.par_moves = 5
+	res = _play_route(extra, ["RIGHT", "UP", "UP", "DOWN", "UP", "LEFT", "LEFT"])
+	_expect_stars(res.outcome == GridSimulator.MoveOutcome.MOVED
+			or res.stars <= 2, "перерасход не даёт 3★", "%d★" % res.stars)
+
+	# Без par (синтетика) — старое правило «тёплый → 3★».
+	var synth := GridSimulator.new()
+	synth.load_level(_realtime_void_data())
+	_expect_stars(synth.par_moves < 0, "синтетический уровень без par_moves")
+	_expect_stars(synth._stars_for(60, 99) == 3, "без par тёплая пицца = 3★")
+	_expect_stars(synth._stars_for(10, 1) == 1, "без par холодная пицца = 1★")
+
+	# Прямая таблица: par — 3★, перерасход — 2★, холод — 1★.
+	var table := GridSimulator.new()
+	table.load_level(data)
+	table.par_moves = 5
+	_expect_stars(table._stars_for(30, 5) == 3, "5 ходов при par 5 = 3★")
+	_expect_stars(table._stars_for(24, 6) == 2, "6 ходов при par 5 = 2★")
+	_expect_stars(table._stars_for(15, 5) == 1, "15 °C = 1★ даже в par")
+	print("правило звёзд: OK")
+
+
+func _play_route(sim: GridSimulator, route: Array) -> GridSimulator.MoveResult:
+	var res := GridSimulator.MoveResult.new()
+	for step in route:
+		res = sim.simulate_move(DIR_BY_NAME[step], true)
+		if res.outcome != GridSimulator.MoveOutcome.MOVED:
+			return res
+	return res
+
+
+func _expect_stars(cond: bool, label: String, detail: String = "") -> void:
+	if cond:
+		print("  OK   %s" % label)
+		return
+	_fail(label + ("" if detail.is_empty() else " (%s)" % detail))
 
 
 ## Синтетический realtime-уровень: рывок вправо уводит платформу в пустоту.

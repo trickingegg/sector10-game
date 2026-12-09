@@ -455,11 +455,20 @@ func temp_text() -> String:
 	return _temp_label.text
 
 
+## Звёзды, заработанные в текущей комнате: «★★★» рядом с названием уровня.
+func show_victory_stars(stars: int) -> void:
+	if stars <= 0:
+		return
+	_level_label.text = "%s %s" % [_level_label.text, "★".repeat(stars)]
+	_level_label.add_theme_color_override("font_color", COLOR_WARM if stars >= 3 else COLOR_COLD)
+
+
 ## Римская цифра уровня + имя куратора + портрет куратора.
 func set_level(index: int, curator_key: String) -> void:
 	var roman := ROMAN[index] if index >= 0 and index < ROMAN.size() else str(index + 1)
 	var curator: String = CURATORS.get(curator_key, curator_key)
 	_level_label.text = "%s · %s" % [roman, curator]
+	_level_label.add_theme_color_override("font_color", COLOR_DIM)
 	if _portrait_rect != null:
 		_portrait_rect.texture = Portraits.get_portrait(curator_key)
 	var brand = Portraits.BRAND.get(curator_key, COLOR_COLD)

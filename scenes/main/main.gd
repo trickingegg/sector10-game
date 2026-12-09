@@ -534,6 +534,7 @@ func _on_victory(res: GridSimulator.MoveResult) -> void:
 		elif temp >= 35.0:
 			_bark("hot_delivery")
 
+	_hud.show_victory_stars(res.stars)
 	_busy = true
 	_busy_elapsed = 0.0
 	var exit_dir := _portal_exit_dir()
@@ -677,6 +678,9 @@ func _restart_session() -> void:
 	_session_undos = 0
 	_warm_levels.clear()
 	_level_stars.clear()
+	# Новая сессия — снова все вступления и автодиалоги.
+	_shown_intros.clear()
+	_shown_dialogues.clear()
 	_golden_pass = false
 	_final_shown = false
 	_room_restarts = 0

@@ -90,8 +90,23 @@ func next_main_id(id: String) -> String:
 	return main_paths[idx + 1].get_file().get_basename()
 
 
+## Загружает комнату и сразу считает par_moves — минимум ходов до портала.
+## Считаем один раз на загрузку: BFS по 7x7 дешевле повторить при старте
+## комнаты, чем держать число в JSON и рассинхронизировать с дизайном.
 func load_simulator(path: String) -> GridSimulator:
 	var sim := GridSimulator.new()
 	if not sim.load_from_file(path):
 		return null
+	sim.par_moves = _par_moves(path)
 	return sim
+
+
+func _par_moves(path: String) -> int:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return -1
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return -1
+	return LevelSolver.solve_level(parsed, true).min_moves
