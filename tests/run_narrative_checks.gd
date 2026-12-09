@@ -178,9 +178,20 @@ func _check_comic_direct() -> void:
 	var steps_ok := true
 	for raw_step in panel0:
 		var step: Dictionary = raw_step
-		if str(step.get("kind", "")) != "thought" and str(step.get("text", "")).is_empty():
+		if str(step.get("text", "")).is_empty():
 			steps_ok = false
-	_check("комикс: шаг-картинка описывает, что на ней показано", steps_ok)
+	_check("комикс: у каждого шага есть текст реплики", steps_ok)
+
+	# Текст накапливается: каждый следующий шаг длиннее и начинается с прежнего.
+	var grows := true
+	var previous := ""
+	for raw_step in panel0:
+		var step: Dictionary = raw_step
+		var text := str(step.get("text", ""))
+		if not previous.is_empty() and not text.begins_with(previous):
+			grows = false
+		previous = text
+	_check("комикс: текст реплики дописывается, а не заменяется", grows)
 	# Реплика-цитата «…«ЭЙ! СТОЯТЬ!»…» остаётся одним шагом.
 	var panel6 := comic.panel_steps(3, 0)
 	_check("комикс: кадр 7 — один шаг с цитатой", panel6.size() == 1)

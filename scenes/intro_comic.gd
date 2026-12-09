@@ -517,11 +517,17 @@ func _build_steps(panel: Dictionary) -> Array:
 			continue
 		var plaque: Dictionary = item
 		var sentences := _split_sentences(NarrativeData.line_text(plaque))
+		# Текст накапливается: каждое нажатие дописывает предложение к уже
+		# показанному, а не заменяет его. `new_text` — только новый фрагмент.
+		var accumulated := ""
 		for s in range(sentences.size()):
+			var piece: String = sentences[s]
+			accumulated = piece if accumulated.is_empty() else accumulated + " " + piece
 			out.append({
 				"index": out.size(),
 				"kind": str(plaque.get("kind", "line")),
-				"text": str(sentences[s]),
+				"text": accumulated,
+				"new_text": piece,
 				"voice_id": str(plaque.get("voice_id", "")),
 				"sfx_id": str(plaque.get("sfx_id", "")),
 				"bgm_hint": "",
