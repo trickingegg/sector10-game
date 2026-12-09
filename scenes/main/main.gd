@@ -744,11 +744,13 @@ func _sync_scene() -> void:
 func _sync_temp() -> void:
 	if _sim == null:
 		return
+	var warm := float(_sim.temp_warm_threshold)
 	if _sim.is_realtime():
 		_hud.set_temp_precise(_sim.current_temp_float, _sim.temp_enabled, true,
-			float(_sim.temp_start))
+			float(_sim.temp_start), warm)
 	else:
-		_hud.set_temp(_sim.current_temp, _sim.temp_enabled)
+		_hud.set_temp_precise(float(_sim.current_temp), _sim.temp_enabled, false,
+			float(_sim.temp_start), warm)
 
 
 func _kill_anims() -> void:

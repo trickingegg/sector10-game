@@ -26,6 +26,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 
 	await _check_levels()
+	await _check_level_validation()
 	await _check_defeat_undo()
 	await _check_rotation()
 	await _check_camera_and_hud()
@@ -46,6 +47,60 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------- уровни
+
+## Невалидные данные уровня отсекаются на загрузке, а не падают в simulate_move.
+func _check_level_validation() -> void:
+	print("-- валидация данных уровня --")
+	var base := {
+		"id": "bad",
+		"grid": {"width": 4, "height": 4},
+		"entry": {"side": "top"},
+		"temp": {"enabled": false},
+		"platform_start": {"cells": [[1, 1], [2, 1]]},
+		"portal": {"cells": [[1, 0]], "side": "top", "active": true},
+		"walls": [],
+		"tiles": [],
+		"buttons": [],
+		"lasers": [],
+	}
+	var sim := GridSimulator.new()
+	_check("валидация: корректный синтетический уровень грузится", sim.load_level(base))
+
+	sim = GridSimulator.new()
+	var one_cell: Dictionary = base.duplicate(true)
+	one_cell["platform_start"] = {"cells": [[1, 1]]}
+	_check("валидация: одна клетка платформы отклонена", not sim.load_level(one_cell))
+
+	sim = GridSimulator.new()
+	var far_cells: Dictionary = base.duplicate(true)
+	far_cells["platform_start"] = {"cells": [[1, 1], [3, 3]]}
+	_check("валидация: несмежные клетки платформы отклонены", not sim.load_level(far_cells))
+
+	sim = GridSimulator.new()
+	var outside: Dictionary = base.duplicate(true)
+	outside["platform_start"] = {"cells": [[-1, 1], [0, 1]]}
+	_check("валидация: клетки за границей поля отклонены", not sim.load_level(outside))
+
+	sim = GridSimulator.new()
+	var bad_wall: Dictionary = base.duplicate(true)
+	bad_wall["walls"] = [[2, 2]]
+	_check("валидация: walls без pos отклонены", not sim.load_level(bad_wall))
+
+	sim = GridSimulator.new()
+	var lasers: Dictionary = base.duplicate(true)
+	lasers["lasers"] = [{"pos": [2, 2]}]
+	_check("валидация: lasers без визуала доски отклонены", not sim.load_level(lasers))
+
+	print("-- порог тёплой доставки из уровня --")
+	_hud.set_temp_precise(26.0, true, false, 60.0, 30.0)
+	var cold_color: Color = _hud.get("_temp_label").get_theme_color("font_color")
+	_check("HUD: 26°C при пороге 30 красится как холодный",
+		cold_color != GameHUD.COLOR_WARM)
+	_hud.set_temp_precise(31.0, true, false, 60.0, 30.0)
+	var warm_color: Color = _hud.get("_temp_label").get_theme_color("font_color")
+	_check("HUD: 31°C при пороге 30 красится как тёплый", warm_color == GameHUD.COLOR_WARM)
+	_hud.set_temp(60, true)
+
 
 func _check_levels() -> void:
 	print("-- доска, предпросмотр, гипсокартон, откат --")

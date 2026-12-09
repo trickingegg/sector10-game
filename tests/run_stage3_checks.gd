@@ -19,6 +19,7 @@ func _ready() -> void:
 	await _check_portraits()
 	await _check_effects()
 	await _check_audio()
+	await _check_settings()
 	await _check_main_integration()
 	await _check_elevator_flow()
 
@@ -28,6 +29,56 @@ func _ready() -> void:
 	else:
 		printerr("ИТОГ: %d из %d проверок провалено" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+# ------------------------------------------------------------------ настройки
+
+## GameSettings: битый cfg не ломает старт, пресеты идут по кругу.
+func _check_settings() -> void:
+	print("-- настройки окна --")
+	var settings: Node = load("res://scripts/core/game_settings.gd").new()
+	settings.config_path = "user://test_settings.cfg"
+	DirAccess.remove_absolute(settings.config_path)
+	settings._load()
+	_check("настройки: без файла берётся пресет по умолчанию",
+		settings.resolution_index() == settings.DEFAULT_INDEX)
+
+	var cfg := ConfigFile.new()
+	cfg.set_value("display", "resolution_index", "мусор")
+	cfg.set_value("display", "fullscreen", false)
+	cfg.save(settings.config_path)
+	settings._load()
+	_check("настройки: мусор в cfg откатывается к индексу по умолчанию",
+		settings.resolution_index() == settings.DEFAULT_INDEX)
+
+	cfg.set_value("display", "resolution_index", 999)
+	cfg.save(settings.config_path)
+	settings._load()
+	_check("настройки: индекс вне диапазона зажимается",
+		settings.resolution_index() == settings.resolution_count() - 1)
+
+	settings.set_resolution_index(0)
+	var label: String = settings.resolution_label(0)
+	_check("настройки: подпись пресета содержит размеры",
+		label.contains("1280") and label.contains("720"))
+	settings.cycle_resolution()
+	_check("настройки: cycle_resolution идёт по кругу",
+		settings.resolution_index() == 1)
+	settings.set_resolution_index(settings.resolution_count() - 1)
+	settings.cycle_resolution()
+	_check("настройки: с последнего пресета цикл возвращает на первый",
+		settings.resolution_index() == 0)
+
+	settings._fullscreen = true
+	_check("настройки: подпись полного экрана", settings.mode_label() == "Экран: Полный")
+	settings._fullscreen = false
+	settings._save()
+	settings._load()
+	_check("настройки: сохранение и чтение переживают перезагрузку",
+		settings.resolution_index() == 0 and not settings.is_fullscreen())
+
+	DirAccess.remove_absolute(settings.config_path)
+	settings.free()
 
 
 # ------------------------------------------------------------ данные диалогов

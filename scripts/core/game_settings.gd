@@ -16,7 +16,9 @@ extends Node
 
 signal changed
 
-const CONFIG_PATH := "user://settings.cfg"
+## Путь к файлу настроек. Поле, а не константа: тест подменяет его своим
+## временным файлом, не трогая сохранение игрока.
+var config_path := "user://settings.cfg"
 const SECTION := "display"
 const KEY_RESOLUTION := "resolution_index"
 const KEY_FULLSCREEN := "fullscreen"
@@ -140,7 +142,7 @@ func _center_window(res: Vector2i) -> void:
 
 
 func _load() -> void:
-	if _config.load(CONFIG_PATH) != OK:
+	if _config.load(config_path) != OK:
 		return
 	var raw = _config.get_value(SECTION, KEY_RESOLUTION, DEFAULT_INDEX)
 	var index := DEFAULT_INDEX
@@ -153,6 +155,6 @@ func _load() -> void:
 func _save() -> void:
 	_config.set_value(SECTION, KEY_RESOLUTION, _resolution_index)
 	_config.set_value(SECTION, KEY_FULLSCREEN, _fullscreen)
-	var err := _config.save(CONFIG_PATH)
+	var err := _config.save(config_path)
 	if err != OK:
-		push_warning("GameSettings: не удалось сохранить %s (%d)" % [CONFIG_PATH, err])
+		push_warning("GameSettings: не удалось сохранить %s (%d)" % [config_path, err])

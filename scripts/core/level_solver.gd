@@ -31,7 +31,9 @@ class SolveReport extends RefCounted:
 static func solve_level(data: Dictionary, ignore_temp: bool = false) -> SolveReport:
 	var report := SolveReport.new()
 	var sim := GridSimulator.new()
-	sim.load_level(data)
+	if not sim.load_level(data):
+		report.note = "Данные уровня невалидны (см. ошибку загрузки)"
+		return report
 	report.level_id = sim.level_id
 
 	if ignore_temp:
@@ -58,6 +60,8 @@ static func solve_level(data: Dictionary, ignore_temp: bool = false) -> SolveRep
 		for dir in GridSimulator.ALL_DIRS:
 			sim.restore_snapshot(cur_snap)
 			var res := sim.simulate_move(dir, true)
+			# Снапшоты undo для BFS не нужны — иначе стек растёт на каждом ребре.
+			sim.undo_stack.clear()
 
 			if res.outcome == GridSimulator.MoveOutcome.NO_OP:
 				continue
@@ -110,7 +114,12 @@ static func validate_sequence(level_paths: Array[String]) -> void:
 			push_error("LevelSolver: cannot open %s" % path)
 			continue
 
-		var data: Dictionary = JSON.parse_string(file.get_as_text())
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		file.close()
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_error("LevelSolver: %s не является JSON-объектом" % path)
+			continue
+		var data: Dictionary = parsed
 		var report := solve_level(data)
 
 		var status_str := "PASS" if report.solvable else "FAIL"

@@ -8,7 +8,8 @@ const COLOR_WARM := Color("#FFAA00")
 const COLOR_COLD := Color("#00E5FF")
 const COLOR_DIM := Color(0.549, 0.616, 0.722, 0.85)
 const COLOR_DEATH := Color("#FF2E43")
-const WARM_THRESHOLD := 25
+## Порог «тёплой» доставки по умолчанию; рабочий приходит из уровня.
+const DEFAULT_WARM_THRESHOLD := 25.0
 
 const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 const CURATORS := {
@@ -79,6 +80,7 @@ var _realtime_badge: Label = null
 var _realtime := false
 var _temp_value := 60.0
 var _temp_start := 60.0
+var _temp_warm := DEFAULT_WARM_THRESHOLD
 var _temp_enabled := false
 
 var _elevator_overlay: Control = null
@@ -372,12 +374,14 @@ func set_temp(value: int, enabled: bool) -> void:
 
 
 ## Та же температура, но с десятыми и прогресс-баром в режиме реального времени.
+## warm_threshold — порог из уровня: HUD не должен красить «тёплое» по своему.
 func set_temp_precise(value: float, enabled: bool, realtime: bool = false,
-		temp_start: float = 60.0) -> void:
+		temp_start: float = 60.0, warm_threshold: float = DEFAULT_WARM_THRESHOLD) -> void:
 	_temp_value = value
 	_temp_enabled = enabled
 	_realtime = realtime and enabled
 	_temp_start = maxf(temp_start, 0.001)
+	_temp_warm = warm_threshold
 	_update_temp_bar()
 	if not enabled:
 		_temp_label.text = "TEST"
@@ -385,7 +389,7 @@ func set_temp_precise(value: float, enabled: bool, realtime: bool = false,
 		_temp_caption.text = "ТЕМПЕРАТУРА — ТЕСТ-РЕЖИМ"
 		return
 	_temp_label.text = ("%.1f°C" % value) if _realtime else ("%d°C" % int(round(value)))
-	var color := COLOR_WARM if value >= float(WARM_THRESHOLD) else COLOR_COLD
+	var color := COLOR_WARM if value >= _temp_warm else COLOR_COLD
 	_temp_label.add_theme_color_override("font_color", color)
 	_temp_caption.text = REALTIME_BADGE if _realtime else "ТЕМПЕРАТУРА ПИЦЦЫ"
 
@@ -440,7 +444,7 @@ func _update_temp_bar() -> void:
 	var ratio := clampf(_temp_value / _temp_start, 0.0, 1.0)
 	var inner := _temp_bar_bg.size
 	_temp_bar_fill.size = Vector2(maxf((inner.x - 4.0) * ratio, 0.0), maxf(inner.y - 4.0, 1.0))
-	_temp_bar_fill.color = COLOR_WARM if _temp_value >= float(WARM_THRESHOLD) else COLOR_COLD
+	_temp_bar_fill.color = COLOR_WARM if _temp_value >= _temp_warm else COLOR_COLD
 
 
 func is_realtime_visible() -> bool:

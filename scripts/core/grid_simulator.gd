@@ -116,14 +116,15 @@ func load_from_file(path: String) -> bool:
 		push_error("GridSimulator: cannot open %s" % path)
 		return false
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("GridSimulator: invalid JSON in %s" % path)
 		return false
-	load_level(parsed)
-	return true
+	return load_level(parsed)
 
 
-func load_level(data: Dictionary) -> void:
+## Возвращает false, если данные уровня не описывают валидную комнату.
+func load_level(data: Dictionary) -> bool:
 	level_id = str(data.get("id", "unknown"))
 	curator = str(data.get("curator", ""))
 	var grid_cfg: Dictionary = data.get("grid", {})
@@ -144,54 +145,84 @@ func load_level(data: Dictionary) -> void:
 	start_cells.clear()
 	var start_cfg: Dictionary = data.get("platform_start", {})
 	for raw_cell in start_cfg.get("cells", []):
-		start_cells.append(_to_vec2i(raw_cell))
+		var parsed_cell: Variant = _try_vec2i(raw_cell)
+		if parsed_cell == null:
+			push_error("GridSimulator %s: platform_start содержит невалидную клетку %s" % [
+				level_id, str(raw_cell)])
+			return false
+		start_cells.append(parsed_cell)
 	start_cells = canonical_cells(start_cells)
-
+	if not _is_valid_start(start_cells):
+		push_error("GridSimulator %s: платформа должна занимать 2 смежные клетки в границах поля" % level_id)
+		return false
 	solid_walls.clear()
 	solid_props.clear()
 	initial_fragile_walls.clear()
-	for w in data.get("walls", []):
-		var pos := _to_vec2i(w["pos"])
-		var w_type := str(w.get("type", "solid"))
+	for raw_wall in data.get("walls", []):
+		var wall := _entry_pos(raw_wall)
+		if wall.is_empty():
+			push_error("GridSimulator %s: walls — ожидался {\"pos\": [x, y]}" % level_id)
+			return false
+		var pos: Vector2i = wall["pos"]
+		var w_type := str(_entry_dict(raw_wall).get("type", "solid"))
 		if w_type == "fragile" or w_type == "drywall":
 			initial_fragile_walls[pos] = true
 		else:
 			solid_walls[pos] = true
-			var prop := str(w.get("prop", ""))
+			var prop := str(_entry_dict(raw_wall).get("prop", ""))
 			if not prop.is_empty():
 				solid_props[pos] = prop
 
 	voids.clear()
 	rotators.clear()
 	initial_heaters.clear()
-	for t in data.get("tiles", []):
-		var pos := _to_vec2i(t["pos"])
-		var t_type := str(t.get("type", ""))
+	for raw_tile in data.get("tiles", []):
+		var tile := _entry_pos(raw_tile)
+		if tile.is_empty():
+			push_error("GridSimulator %s: tiles — ожидался {\"pos\": [x, y]}" % level_id)
+			return false
+		var pos: Vector2i = tile["pos"]
+		var tile_cfg := _entry_dict(raw_tile)
+		var t_type := str(tile_cfg.get("type", ""))
 		if t_type == "void":
 			voids[pos] = true
 		elif t_type == "rotator":
-			rotators[pos] = str(t.get("direction", "cw"))
+			rotators[pos] = str(tile_cfg.get("direction", "cw"))
 		elif t_type == "heater":
-			initial_heaters[pos] = int(t.get("bonus", 15))
+			initial_heaters[pos] = int(tile_cfg.get("bonus", 15))
 
 	buttons.clear()
-	for b in data.get("buttons", []):
-		var pos := _to_vec2i(b["pos"] if typeof(b) == TYPE_DICTIONARY else b)
-		buttons[pos] = true
+	for raw_button in data.get("buttons", []):
+		var button := _entry_pos(raw_button)
+		if button.is_empty():
+			return false
+		buttons[button["pos"]] = true
 
 	lasers.clear()
-	for l in data.get("lasers", []):
-		var pos := _to_vec2i(l["pos"] if typeof(l) == TYPE_DICTIONARY else l)
-		lasers[pos] = true
+	for raw_laser in data.get("lasers", []):
+		var laser := _entry_pos(raw_laser)
+		if laser.is_empty():
+			return false
+		lasers[laser["pos"]] = true
 
 	portal_cells.clear()
 	var portal_cfg: Dictionary = data.get("portal", {})
 	portal_side = str(portal_cfg.get("side", "top"))
 	portal_initial_active = bool(portal_cfg.get("active", true))
 	for raw_cell in portal_cfg.get("cells", []):
-		portal_cells[_to_vec2i(raw_cell)] = true
+		var parsed: Variant = _try_vec2i(raw_cell)
+		if parsed == null:
+			push_error("GridSimulator %s: portal.cells — ожидалась пара [x, y]" % level_id)
+			return false
+		portal_cells[parsed] = true
+
+	if not buttons.is_empty() or not lasers.is_empty():
+		# Ядро считает B и L, но доска их не рисует — невидимая смерть недопустима.
+		push_error("GridSimulator %s: buttons/lasers пока не поддержаны визуалом доски" % level_id)
+		return false
 
 	restart()
+	return true
 
 
 func restart() -> void:
@@ -538,10 +569,45 @@ static func _copy_cells(cells: Array[Vector2i]) -> Array[Vector2i]:
 	return out
 
 
-static func _to_vec2i(raw: Variant) -> Vector2i:
+## Клетка из элемента walls/tiles/buttons/lasers: строго {"pos": [x, y]}.
+## Пустой словарь — элемент невалиден.
+static func _entry_pos(raw: Variant) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var parsed: Variant = _try_vec2i((raw as Dictionary).get("pos"))
+	if parsed == null:
+		return {}
+	return {"pos": parsed}
+
+
+static func _entry_dict(raw: Variant) -> Dictionary:
+	return raw if typeof(raw) == TYPE_DICTIONARY else {}
+
+
+## Vector2i из JSON-пары [x, y]; null, если элемент не пара чисел.
+static func _try_vec2i(raw: Variant) -> Variant:
 	if raw is Vector2i:
 		return raw
-	return Vector2i(int(raw[0]), int(raw[1]))
+	if typeof(raw) != TYPE_ARRAY:
+		return null
+	var arr: Array = raw
+	if arr.size() < 2:
+		return null
+	for value in arr:
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+			return null
+	return Vector2i(int(arr[0]), int(arr[1]))
+
+
+## Ровно 2 клетки, смежные по стороне, обе в границах поля.
+func _is_valid_start(cells: Array[Vector2i]) -> bool:
+	if cells.size() != 2:
+		return false
+	for c in cells:
+		if not _in_bounds(c):
+			return false
+	var diff := cells[1] - cells[0]
+	return absi(diff.x) + absi(diff.y) == 1
 
 
 static func _serialize_vec_set(dict: Dictionary) -> String:
