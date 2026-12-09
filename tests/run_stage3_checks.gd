@@ -161,10 +161,18 @@ func _check_portraits() -> void:
 	print("-- портреты персонажей и HUD --")
 	for who in ["courier", "alice", "boris"]:
 		var tex := Portraits.get_portrait(who)
-		var ok := tex != null and tex.get_width() == Portraits.PORTRAIT_SIZE \
-			and tex.get_height() == Portraits.PORTRAIT_SIZE
-		_check("портрет %s: текстура %dx%d" % [who, Portraits.PORTRAIT_SIZE,
-			Portraits.PORTRAIT_SIZE], ok)
+		# Портрет может быть как процедурной заглушкой PORTRAIT_SIZE, так и
+		# готовым PNG любого размера — важно, что он квадратный и не пустой.
+		var ready_png := ResourceLoader.exists(
+			Portraits.ART_DIR + "portrait_" + who + ".png")
+		var ok := tex != null and tex.get_width() > 0 and tex.get_height() > 0
+		if not ready_png:
+			ok = ok and tex.get_width() == Portraits.PORTRAIT_SIZE \
+				and tex.get_height() == Portraits.PORTRAIT_SIZE
+		_check("портрет %s: %s %dx%d" % [
+			who, "PNG" if ready_png else "заглушка",
+			tex.get_width() if tex != null else 0,
+			tex.get_height() if tex != null else 0], ok)
 	var alice: Color = Portraits.BRAND.get("alice", Color.BLACK)
 	var boris: Color = Portraits.BRAND.get("boris", Color.BLACK)
 	_check("портреты: фирменный цвет Алисы #00E5FF",

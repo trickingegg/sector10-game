@@ -15,7 +15,10 @@ const MUSIC_PATH := "res://assets/audio/bgm_sector10.ogg"
 const SFX_DIR := "res://assets/audio/sfx/"
 const NORMAL_CUTOFF := 20000.0
 const AIM_CUTOFF := 700.0
+## Интерком [L]: музыка приглушается мягко — ниже обычного, но выше прицела.
+const INTERCOM_CUTOFF := 900.0
 const AIM_FADE := 0.08
+const INTERCOM_FADE := 0.25
 const MUSIC_VOLUME_DB := -11.0
 const SFX_VOLUME_DB := -5.0
 const SAMPLE_RATE := 22050
@@ -30,6 +33,10 @@ var _sfx_bus := 0
 var _filter_tween: Tween = null
 var _sfx_cache: Dictionary = {}
 var _muted := false
+## Приоритет фильтров: прицел важнее интеркома. Оба флага независимы,
+## итоговый cutoff каждый раз вычисляется в _apply_filters().
+var _aim_active := false
+var _intercom_active := false
 
 
 func _ready() -> void:
@@ -78,17 +85,39 @@ func play_sfx(id: String) -> void:
 
 ## DJ-фильтр: при прицеливании Music уводится в 700 Hz за 0.08 сек,
 ## при отпускании или после рывка резко возвращается на 20000 Hz.
+## Приоритет: прицел > интерком > обычный звук.
 func set_aim_filter(active: bool) -> void:
+	_aim_active = active
+	_apply_filters()
+
+
+## Мягкий low-pass под голос по интеркому [L].
+func set_intercom_filter(active: bool) -> void:
+	_intercom_active = active
+	_apply_filters()
+
+
+func is_intercom_filter_active() -> bool:
+	return _intercom_active
+
+
+## Пересчитывает целевой cutoff с учётом приоритетов и применяет его.
+func _apply_filters() -> void:
 	if _lowpass == null:
 		return
 	if _filter_tween != null and _filter_tween.is_valid():
 		_filter_tween.kill()
 	_filter_tween = null
-	if active:
+	if _aim_active:
 		_filter_tween = create_tween()
 		_filter_tween.tween_method(_apply_cutoff, _lowpass.cutoff_hz, AIM_CUTOFF, AIM_FADE)
-	else:
-		_lowpass.cutoff_hz = NORMAL_CUTOFF
+		return
+	if _intercom_active:
+		_filter_tween = create_tween()
+		_filter_tween.tween_method(_apply_cutoff, _lowpass.cutoff_hz,
+			INTERCOM_CUTOFF, INTERCOM_FADE)
+		return
+	_lowpass.cutoff_hz = NORMAL_CUTOFF
 
 
 func toggle_mute() -> bool:

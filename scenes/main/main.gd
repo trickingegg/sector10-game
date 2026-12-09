@@ -36,6 +36,10 @@ const REASON_LASER := "Разрезан лазером"
 @onready var _dialogue: DialogueBox = $DialogueBox
 @onready var _audio: AudioManager = $AudioManager
 @onready var _start: StartScreen = $StartScreen
+@onready var _narration: NarrationBox = $NarrationBox
+@onready var _toast: CornerToast = $CornerToast
+@onready var _bark_toast: CornerToast = $BarkToast
+@onready var _comic: IntroComic = $IntroComic
 
 var _sim: GridSimulator = null
 var _level_index := 0
@@ -56,6 +60,8 @@ var _golden_pass := false
 var _assembly_left := 0.0
 ## Диалоги, которые уже показывались автоматически (повтор — по клавише L).
 var _shown_dialogues: Dictionary = {}
+## Вступления, которые уже проиграны в этой сессии.
+var _shown_intros: Dictionary = {}
 ## Последнее применённое состояние DJ-фильтра, чтобы не дёргать Tween каждый кадр.
 var _aim_filter_on := false
 ## Счётчики сессии для финального экрана (скриншот-статистика).
@@ -67,6 +73,10 @@ var _session_undos := 0
 var _stick_dir: Vector2i = Vector2i.ZERO
 ## Игровой поток стартует только после «ИГРАТЬ» на стартовом экране.
 var _gameplay_started := false
+## Рестарты подряд в одной комнате: третий — повод для радиобарка.
+var _room_restarts := 0
+## Барки из res://data/narrative/barks.json.
+var _barks: Dictionary = {}
 
 
 func _ready() -> void:
@@ -80,9 +90,54 @@ func _ready() -> void:
 	# заблокированы, пока игрок не нажмёт «ИГРАТЬ».
 	_start.started.connect(_on_start_pressed)
 	_start.camera_toggled.connect(_on_start_camera_toggled)
+	_comic.finished.connect(_on_comic_finished)
+	_narration.narration_opened.connect(_on_narration_opened)
+	_narration.narration_closed.connect(_on_narration_closed)
+	_barks = NarrativeData.load_json(NarrativeData.BARKS_PATH)
+	# Тост и барк не лезут поверх пауз: спрашивают у main, свободен ли экран.
+	_toast.is_blocked = _is_overlay_open
+	_bark_toast.is_blocked = _is_overlay_open
 	if _board.is_iso() != _start.is_camera_iso():
 		_board.toggle_camera_angle()
 	_gameplay_started = false
+
+
+## Любой модальный оверлей, кроме самих тостов.
+func _is_overlay_open() -> bool:
+	if _dialogue != null and _dialogue.is_open():
+		return true
+	if _narration != null and _narration.is_open():
+		return true
+	if _comic != null and _comic.is_playing():
+		return true
+	return false
+
+
+func _on_narration_opened(mode: String, _level_id: String) -> void:
+	# Интерком приглушает музыку мягко; вступительный диалог — нет.
+	_audio.set_intercom_filter(mode == NarrationBox.MODE_INTERCOM)
+	_toast.hide_now()
+	_bark_toast.hide_now()
+
+
+func _on_narration_closed(_mode: String, _level_id: String) -> void:
+	_audio.set_intercom_filter(false)
+
+
+## Комикс закончился (досмотрен или пропущен). Диалог level_01 уже открыт
+## под ним — игроку нужно только вернуть управление, поэтому здесь пусто.
+func _on_comic_finished(_skipped: bool) -> void:
+	pass
+
+
+## Реактивный радиобарк: одна реплика из barks.json, без паузы.
+func _bark(key: String) -> void:
+	if key.is_empty() or _barks.is_empty():
+		return
+	var line := NarrativeData.pick(_barks.get(key, []))
+	if line.is_empty():
+		return
+	_bark_toast.show_line(CornerToast.KIND_BARK, line)
 
 
 func _process(delta: float) -> void:
@@ -109,6 +164,8 @@ func _update_realtime(delta: float) -> void:
 		return
 	if _dialogue != null and _dialogue.is_open():
 		return
+	if _narration != null and _narration.is_open():
+		return
 	if not _gameplay_started:
 		return
 	if _sim.status != GridSimulator.Status.PLAYING:
@@ -133,6 +190,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Пока открыт радиодиалог, игровой ввод полностью заблокирован:
 	# реплики листает сам DialogueBox.
 	if _dialogue != null and _dialogue.is_open():
+		return
+	# Интро и интерком тоже забирают ввод (панель листает NarrationBox).
+	if _narration != null and _narration.is_open():
 		return
 
 	# Оверлей лифта забирает ввод: выбор этажа мышью или клавишами [1] / [2],
@@ -239,7 +299,8 @@ func _process_stick(_delta: float) -> void:
 	if _stick_dir != Vector2i.ZERO:
 		return
 	_stick_dir = dir
-	if not _gameplay_started or _dialogue.is_open() or _hud.is_elevator_visible() \
+	if not _gameplay_started or _dialogue.is_open() or _narration.is_open() \
+			or _comic.is_playing() or _hud.is_elevator_visible() \
 			or _final_shown or _busy or _aiming or _sim == null:
 		return
 	if _sim.status != GridSimulator.Status.PLAYING:
@@ -270,6 +331,12 @@ func _update_aim() -> void:
 		_apply_aim_filter(false)
 		return
 	if _dialogue != null and _dialogue.is_open():
+		if _aiming:
+			_aiming = false
+			_clear_preview()
+		_apply_aim_filter(false)
+		return
+	if _narration != null and _narration.is_open():
 		if _aiming:
 			_aiming = false
 			_clear_preview()
@@ -320,11 +387,16 @@ func _toggle_mute() -> void:
 	_hud.set_muted(_audio.toggle_mute())
 
 
-## Клавиша L: повтор текущего диалога (автопоказ был только на level_01/level_04).
+## Клавиша L: повтор текущего диалога; если у комнаты диалога нет —
+## открываем интерком (слот 1, при повторном нажатии — слот 2).
 func _show_dialogue_for_current() -> void:
 	var key := _level_key(_level_index)
+	if key.is_empty():
+		return
 	if _dialogue.show_dialogue(key):
 		_show_dialogue_once(key)
+		return
+	_narration.toggle_intercom(key)
 
 
 func _show_dialogue_once(key: String) -> void:
@@ -348,6 +420,34 @@ func _maybe_show_auto_dialogue(index: int) -> void:
 		return
 	if _dialogue.show_dialogue(key):
 		_show_dialogue_once(key)
+
+
+## Вступительный диалог комнаты из narrative.json (2–4 реплики, с паузой).
+## Показывается один раз за сессию, только когда игровой поток уже идёт.
+func _maybe_show_intro(index: int) -> void:
+	if not _gameplay_started:
+		return
+	var key := _level_key(index)
+	if key.is_empty() or _shown_intros.has(key):
+		return
+	if not _narration.has_intro(key):
+		return
+	if _narration.show_intro(key):
+		_shown_intros[key] = true
+
+
+## Тост входа на уровень: угол экрана, без паузы, 3.5 с.
+func _maybe_show_entry_toast(index: int) -> void:
+	if not _gameplay_started:
+		return
+	var key := _level_key(index)
+	if key.is_empty():
+		return
+	var lines := NarrativeData.level_lines(_narration.db(), key, "entry_toast")
+	var line := NarrativeData.pick(lines)
+	if line.is_empty():
+		return
+	_toast.show_line(CornerToast.KIND_TOAST, line)
 
 
 func _held_direction() -> Vector2i:
@@ -391,15 +491,18 @@ func _do_move(dir: Vector2i) -> void:
 	if not res.collected_heaters.is_empty():
 		_board.apply_collected_heaters(res.collected_heaters)
 		_audio.play_sfx("heater")
+		_bark("heater")
 	if not res.destroyed_fragile.is_empty():
 		_board.apply_destroyed(res.destroyed_fragile)
 		_board.screen_shake(0.12)
 		_audio.play_sfx("crack")
+		_bark("drywall")
 	elif res.rotated:
 		_board.flash_rotator(res.rotator_pivot)
 		_audio.play_sfx("rotator")
 	elif res.rotation_jammed:
 		_audio.play_sfx("jam")
+		_bark("jam")
 	_platform.play_move(res, MOVE_ANIM, _on_move_finished.bind(res))
 
 
@@ -449,6 +552,13 @@ func _on_victory(res: GridSimulator.MoveResult) -> void:
 	if warm:
 		_session_warm += 1
 	_warm_levels[_sim.level_id] = warm
+	# Барк по итоговой температуре: 1–24 °C — холодная, 35 °C и выше — горячая.
+	if _sim.temp_enabled:
+		var temp := _sim.current_temp_float
+		if temp >= 1.0 and temp <= 24.0:
+			_bark("cold_delivery")
+		elif temp >= 35.0:
+			_bark("hot_delivery")
 
 	_busy = true
 	_busy_elapsed = 0.0
@@ -483,6 +593,9 @@ func _advance_level() -> void:
 
 
 func _show_elevator() -> void:
+	_narration.close()
+	_toast.hide_now()
+	_bark_toast.hide_now()
 	_busy = false
 	_busy_elapsed = 0.0
 	_hud.hide_defeat()
@@ -510,7 +623,10 @@ func _on_start_pressed(iso: bool) -> void:
 	_gameplay_started = true
 	if _board.is_iso() != iso:
 		_board.toggle_camera_angle()
-	# Стандартный поток: диалог Алисы на level_01 → игра.
+	# Интро-комикс идёт при каждом нажатии «ИГРАТЬ» и полностью перекрывает
+	# экран. Диалог level_01 открывается синхронно под ним: после 8-го кадра
+	# или Esc игрок сразу видит открытую панель Алисы.
+	_comic.play()
 	_maybe_show_auto_dialogue(_level_index)
 	# Снимаем стартовый экран уже после старта, чтобы Enter/A, нажатые на нём,
 	# не прошли в игру как ход.
@@ -552,6 +668,24 @@ func _do_restart() -> void:
 	_session_restarts += 1
 	_sim.restart()
 	_sync_scene()
+	# Третий рестарт подряд в одной комнате — повод для реплики по радио.
+	_room_restarts += 1
+	if _room_restarts >= 3:
+		_room_restarts = 0
+		_bark(_restart_bark_key())
+
+
+## Пол комнаты по её id: Секторы I–V и Межэтажье 1.5 — Этаж 1, VI–X — Этаж 2.
+func _restart_bark_key() -> String:
+	var id := _sim.level_id if _sim != null else ""
+	if id == SECRET_ID or id == "level_01":
+		return "restart_floor1"
+	var number := id.trim_prefix("level_").to_int()
+	if number >= 6:
+		return "restart_floor2"
+	if number >= 1:
+		return "restart_floor1"
+	return "restart_floor3"
 
 
 func _restart_session() -> void:
@@ -563,6 +697,7 @@ func _restart_session() -> void:
 	_warm_levels.clear()
 	_golden_pass = false
 	_final_shown = false
+	_room_restarts = 0
 	_hud.hide_elevator()
 	# Без анимации сборки: рестарт должен отвечать мгновенно.
 	_load_level(0, false)
@@ -575,6 +710,10 @@ func _load_level(index: int, animate := true) -> void:
 		return
 
 	_kill_anims()
+	_narration.close()
+	_toast.hide_now()
+	_bark_toast.hide_now()
+	_room_restarts = 0
 	_level_index = index
 	var path: String = LevelRegistry.level_paths[index]
 	_sim = LevelRegistry.load_simulator(path)
@@ -607,6 +746,8 @@ func _load_level(index: int, animate := true) -> void:
 	_assembly_left = ASSEMBLY_GUARD if animate else 0.0
 	_apply_aim_filter(false)
 	_maybe_show_auto_dialogue(index)
+	_maybe_show_intro(index)
+	_maybe_show_entry_toast(index)
 
 
 ## Мгновенная синхронизация сцены с ядром — после undo() и restart().
@@ -638,6 +779,8 @@ func _kill_anims() -> void:
 	_busy_elapsed = 0.0
 	_aiming = false
 	_apply_aim_filter(false)
+	# Low-pass интеркома не должен переживать смену комнаты.
+	_audio.set_intercom_filter(false)
 
 
 func _clear_preview() -> void:
@@ -646,6 +789,9 @@ func _clear_preview() -> void:
 
 
 func _show_final() -> void:
+	_narration.close()
+	_toast.hide_now()
+	_bark_toast.hide_now()
 	_final_shown = true
 	_busy = false
 	_busy_elapsed = 0.0
