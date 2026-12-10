@@ -43,6 +43,7 @@ $G = 'G:\programs\Godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 $P = 'G:\Games\sector10_development'
 
 & $G --headless --path $P --import                              # импорт после новых ассетов
+tools\import-assets.cmd                                         # то же, двойным кликом (лог в .godot/import.log)
 & $G --headless --path $P --script res://tests/run_level_checks.gd   # тесты уровней
 & $G --headless --path $P res://scenes/debug/test_solver.tscn    # солвер + undo после хода/поражения
 & $G --headless --path $P res://scenes/debug/test_stage2.tscn    # 3D-диорама: доска, платформа, HUD

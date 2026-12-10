@@ -33,6 +33,8 @@ tests/run_stage3_checks.gd      логика проверок Этапа 3 (за
 tests/run_stage4_checks.gd      логика проверок Этапа 4
 tests/run_narrative_checks.gd   логика проверок нарратива (запускается через test_narrative.tscn)
 tools/godot.cmd                 обёртка над Godot
+tools/import-assets.cmd         двойной клик: импорт новых ассетов (вызывает .ps1, лог в .godot/import.log)
+tools/import-assets.ps1         логика импорта: godot --headless --import + проверка SCRIPT ERROR
 docs/                           приложения и выгрузки (не игровые данные)
 ```
 
