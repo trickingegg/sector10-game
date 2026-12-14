@@ -16,6 +16,8 @@ signal narration_closed(mode: String, level_id: String)
 
 const TYPE_SPEED := 46.0
 const HOP := 12.0
+## Размер шрифта реплики — должен совпадать с theme_override в narration_box.tscn.
+const TEXT_FONT_SIZE := 24
 const COLOR_ACTIVE := Color(1, 1, 1, 1)
 const COLOR_IDLE := Color(0.38, 0.43, 0.55, 0.9)
 const HINT_INTRO := "[Space / Enter / ЛКМ / A] Далее • [Esc / Start / B] Закрыть"
@@ -30,10 +32,8 @@ const MODE_INTERCOM := "intercom"
 @onready var _inner: Control = $Root/Panel/Inner
 @onready var _left_block: Control = $Root/Panel/Inner/LeftBlock
 @onready var _left_portrait: TextureRect = $Root/Panel/Inner/LeftBlock/Portrait
-@onready var _left_name: Label = $Root/Panel/Inner/LeftBlock/Name
 @onready var _right_block: Control = $Root/Panel/Inner/RightBlock
 @onready var _right_portrait: TextureRect = $Root/Panel/Inner/RightBlock/Portrait
-@onready var _right_name: Label = $Root/Panel/Inner/RightBlock/Name
 @onready var _speaker_label: Label = $Root/Panel/Inner/SpeakerLabel
 @onready var _text_label: Label = $Root/Panel/Inner/TextLabel
 @onready var _hint_label: Label = $Root/Panel/Inner/HintLabel
@@ -67,73 +67,34 @@ func _ready() -> void:
 
 
 ## Удерживает панель и портреты внутри кадра при любом размере окна.
+## Высота берётся по фактическому тексту — общий модуль DialogueLayout,
+## поэтому реплики на любом уровне выглядят одинаково.
 func _layout_dialogue() -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
-		return
-	var side_margin := minf(96.0, viewport_size.x * 0.05)
-	var bottom_margin := minf(64.0, viewport_size.y * 0.06)
-	var top_margin := minf(48.0, viewport_size.y * 0.04)
-	var available_height := maxf(viewport_size.y - bottom_margin - top_margin, 0.0)
-	var panel_height := minf(available_height,
-		minf(320.0, maxf(160.0, viewport_size.y * 0.24)))
-	_panel.offset_left = side_margin
-	_panel.offset_right = -side_margin
-	_panel.offset_top = -(bottom_margin + panel_height)
-	_panel.offset_bottom = -bottom_margin
-	call_deferred("_fit_portrait_blocks")
+	var content := DialogueLayout.apply(_panel,
+		get_viewport().get_visible_rect().size, _full_text, TEXT_FONT_SIZE)
+	if content != Vector2.ZERO:
+		call_deferred("_fit_portrait_blocks")
 
 
 func _fit_portrait_blocks() -> void:
 	if not is_inside_tree():
 		return
-	var content_size := _inner.size
-	# Первый deferred-вызов случается раньше layout-прохода: Inner.size ещё 0.
-	# Берём размер панели за вычетом стилевых отступов как достоверный fallback.
-	if content_size.x < 32.0 or content_size.y < 32.0:
-		content_size = _measured_content_size()
-	if content_size.x < 32.0 or content_size.y < 32.0:
-		return
-	var portrait_width := minf(176.0, content_size.x * 0.18)
-	var block_height := minf(192.0, content_size.y)
-	var text_margin := minf(196.0,
-		maxf(portrait_width + 20.0, maxf(48.0, (content_size.x - 80.0) * 0.5)))
+	var content := DialogueLayout.content_size(_panel, _inner)
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
 	_hop_tween = null
 
-	_left_block.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_left_block.position = Vector2.ZERO
-	_left_block.size = Vector2(portrait_width, block_height)
-	_right_block.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_right_block.position = Vector2(maxf(content_size.x - portrait_width, 0.0), 0.0)
-	_right_block.size = Vector2(portrait_width, block_height)
-	_left_portrait.offset_bottom = -minf(24.0, block_height * 0.14)
-	_right_portrait.offset_bottom = -minf(24.0, block_height * 0.14)
-
-	_speaker_label.offset_left = text_margin
-	_speaker_label.offset_right = -text_margin
-	_text_label.offset_left = text_margin
-	_text_label.offset_right = -text_margin
-	_hint_label.offset_left = text_margin
-	_hint_label.offset_right = -text_margin
+	_speaker_label.offset_top = 0.0
+	_speaker_label.offset_bottom = DialogueLayout.NAME_LINE_H
+	_text_label.offset_top = DialogueLayout.NAME_LINE_H + DialogueLayout.GAP
+	_text_label.offset_bottom = -DialogueLayout.HINT_LINE_H
+	_hint_label.offset_top = -DialogueLayout.HINT_LINE_H
+	_hint_label.offset_bottom = -2.0
+	DialogueLayout.fit_blocks(content, _left_block, _right_block,
+		_left_portrait, _right_portrait,
+		[_speaker_label, _text_label, _hint_label])
 	_left_base = _left_block.position
 	_right_base = _right_block.position
-
-
-## Размер панели минус внутренние отступы стиля — работает до layout-прохода.
-func _measured_content_size() -> Vector2:
-	var size := _panel.size
-	if size.x < 32.0 or size.y < 32.0:
-		var rect := _panel.get_global_rect()
-		size = size.max(rect.size)
-	if size.x < 32.0 or size.y < 32.0:
-		size = get_viewport().get_visible_rect().size * Vector2(1.0, 0.24)
-	var style := _panel.get_theme_stylebox("panel")
-	if style != null:
-		var pad := style.get_minimum_size()
-		size -= Vector2(pad.x, pad.y)
-	return size.max(Vector2(64.0, 64.0))
 
 
 func _process(delta: float) -> void:
@@ -302,6 +263,7 @@ func close() -> void:
 	_level_id = closed_level
 	_root.visible = false
 	set_process(false)
+	DialogueLayout.set_hud_hidden(self, false)
 	_reset_blocks()
 	_text_label.text = ""
 	_hint_label.text = HINT_INTRO
@@ -320,16 +282,20 @@ func _open_with(new_mode: String, level_id: String, slot: int, block_lines: Arra
 	_open = true
 	_root.visible = true
 	set_process(true)
+	# HUD рисуется поверх панели из-за порядка слоёв и дублирует портрет
+	# куратора/температуру — на время диалога он скрыт целиком.
+	DialogueLayout.set_hud_hidden(self, true)
 	_apply_sides()
+	_fit_portrait_blocks()
 	_hint_label.text = HINT_INTERCOM if new_mode == MODE_INTERCOM else HINT_INTRO
 	_show_line(0)
 	narration_opened.emit(new_mode, level_id)
 
 
 ## Левый портрет — курьер, правый — первый не-курьер из реплик.
+## Подписей под фото нет: кто говорит, показывает `SpeakerLabel` над репликой.
 func _apply_sides() -> void:
 	_left_portrait.texture = Portraits.get_portrait("courier")
-	_left_name.text = "КУРЬЕР"
 	var other := ""
 	for line in _lines:
 		var entry := line as Dictionary
@@ -342,15 +308,6 @@ func _apply_sides() -> void:
 		return
 	_right_block.visible = true
 	_right_portrait.texture = Portraits.get_portrait(other)
-	_right_name.text = NarrativeData.speaker_name(_first_line_from(other)).to_upper()
-
-
-func _first_line_from(who: String) -> Dictionary:
-	for line in _lines:
-		var entry := line as Dictionary
-		if str(entry.get("who", "")) == who:
-			return entry
-	return {}
 
 
 func _show_line(index: int) -> void:
@@ -361,6 +318,9 @@ func _show_line(index: int) -> void:
 	_full_text = NarrativeData.line_text(line)
 	_typed = 0.0
 	_text_label.text = ""
+	# Панель пересчитывает высоту под длину реплики: иначе длинный текст
+	# рисуется поверх имени говорящего и подсказки управления.
+	_layout_dialogue()
 	_update_active(who)
 	_hop(who)
 
@@ -379,13 +339,10 @@ func _speaker_color(who: String) -> Color:
 func _update_active(who: String) -> void:
 	if not _right_block.visible:
 		_left_portrait.modulate = COLOR_ACTIVE
-		_left_name.modulate = COLOR_ACTIVE
 		return
 	var courier_active := who == "courier"
 	_left_portrait.modulate = COLOR_ACTIVE if courier_active else COLOR_IDLE
-	_left_name.modulate = COLOR_ACTIVE if courier_active else COLOR_IDLE
 	_right_portrait.modulate = COLOR_IDLE if courier_active else COLOR_ACTIVE
-	_right_name.modulate = COLOR_IDLE if courier_active else COLOR_ACTIVE
 
 
 func _hop(who: String) -> void:

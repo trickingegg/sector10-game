@@ -25,6 +25,8 @@ const FINAL_ID := "level_10"
 const SECRET_ID := "level_1_5"
 ## Мёртвая зона левого стика для рывков (совпадает с deadzone Input Map).
 const STICK_DEADZONE := 0.45
+## Pixelfx-заморозка при 0°C: 176x128 px при 0.02 ≈ 3.5x2.6 мира (платформа 2x1).
+const FREEZE_FX_PIXEL := 0.02
 
 const REASON_VOID := "Провал в пустоту"
 const REASON_FROZEN := "Пицца остыла: 0°C"
@@ -40,6 +42,7 @@ const REASON_LASER := "Разрезан лазером"
 @onready var _toast: CornerToast = $CornerToast
 @onready var _bark_toast: CornerToast = $BarkToast
 @onready var _comic: IntroComic = $IntroComic
+@onready var _fx_overlay: PixelFxOverlay = $PixelFxOverlay
 
 var _sim: GridSimulator = null
 var _level_index := 0
@@ -447,6 +450,7 @@ func _do_move(dir: Vector2i) -> void:
 		# Упёрлись в стену вплотную: без хода, но с ударом.
 		_platform.shake(0.1)
 		_board.screen_shake(0.05)
+		_board.pixel_impact(_platform.position + Vector3(float(dir.x), 0.0, float(dir.y)) * 0.9)
 		_audio.play_sfx("bump")
 		return
 
@@ -498,6 +502,7 @@ func _on_move_finished(res: GridSimulator.MoveResult) -> void:
 	if res.outcome == GridSimulator.MoveOutcome.MOVED and res.steps_moved > 0 \
 			and not res.rotated and res.destroyed_fragile.is_empty():
 		_audio.play_sfx("bump")
+		_board.pixel_impact(_platform.position + Vector3(float(res.dir.x), 0.0, float(res.dir.y)) * 0.9)
 	match res.outcome:
 		GridSimulator.MoveOutcome.VICTORY:
 			_on_victory(res)
@@ -517,6 +522,10 @@ func _on_defeat(reason: String) -> void:
 	_board.screen_shake(0.10)
 	_audio.play_sfx("defeat")
 	_apply_aim_filter(false)
+	if reason == REASON_FROZEN:
+		# pixelfx-заморозка: лёд накрывает платформу в точке поражения.
+		_board.play_pixel_fx("freeze", _platform.position + Vector3(0.0, 0.04, 0.0),
+			FREEZE_FX_PIXEL)
 
 
 func _on_victory(res: GridSimulator.MoveResult) -> void:
@@ -548,6 +557,7 @@ func _on_victory(res: GridSimulator.MoveResult) -> void:
 ## Порядок прохождения задаёт LevelRegistry: секретное Межэтажье 1.5
 ## в основную цепочку не входит и открывается только через лифт.
 func _advance_level() -> void:
+	_fx_overlay.play_cover("pixel-dissolve")
 	var id := _sim.level_id if _sim != null else ""
 	if id == ELEVATOR_AFTER:
 		_show_elevator()
@@ -568,6 +578,8 @@ func _advance_level() -> void:
 
 
 func _show_elevator() -> void:
+	# Оверлей лифта сам живёт в HUD: незакрытый диалог скрыл бы его целиком.
+	_dialogue.close()
 	_narration.close()
 	_toast.hide_now()
 	_bark_toast.hide_now()
@@ -696,6 +708,9 @@ func _load_level(index: int, animate := true) -> void:
 		return
 
 	_kill_anims()
+	# Закрываем оба диалоговых слоя: они прячут HUD целиком, и незакрытый
+	# диалог оставил бы новый уровень без интерфейса.
+	_dialogue.close()
 	_narration.close()
 	_toast.hide_now()
 	_bark_toast.hide_now()
@@ -776,9 +791,11 @@ func _clear_preview() -> void:
 
 
 func _show_final() -> void:
+	_dialogue.close()
 	_narration.close()
 	_toast.hide_now()
 	_bark_toast.hide_now()
+	_fx_overlay.play_centered("confetti", Vector2(0.5, 0.42), 4.0)
 	_final_shown = true
 	_busy = false
 	_busy_elapsed = 0.0

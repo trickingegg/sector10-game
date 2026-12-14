@@ -17,6 +17,7 @@ func _ready() -> void:
 	_check_barks_data()
 	_check_comic_data()
 	_check_proto_dialogues()
+	await _check_dialogue_layout()
 	await _check_comic_direct()
 	await _check_narration_direct()
 	await _check_main_flow()
@@ -139,6 +140,67 @@ func _check_proto_dialogues() -> void:
 	var db := NarrativeData.load_json("res://data/dialogues/proto_dialogues.json")
 	_check("proto_dialogues: только level_01 и level_06",
 		db.size() == 2 and db.has("level_01") and db.has("level_06"))
+
+
+# ----------------------------------------------------- геометрия диалогов
+
+## Общая вёрстка обеих панелей: на любом окне и любой длине реплики
+## портрет целиком внутри панели, а текст влезает в отведённую ему высоту.
+func _check_dialogue_layout() -> void:
+	print("-- DialogueLayout: единая геометрия --")
+	var packed := load("res://scenes/ui/dialogue_box.tscn") as PackedScene
+	if packed == null:
+		_fail("диалоги: сцена для проверки геометрии загружена")
+		return
+	var box: DialogueBox = packed.instantiate()
+	add_child(box)
+	var panel := box.get_node("Root/Panel") as PanelContainer
+	var text_label := box.get_node("Root/Panel/Inner/TextLabel") as Label
+	var short_text := "Пицца стынет."
+	var long_text := "Так-так-так... Камеры не врут. Ты реально заехал в карантинную зону " \
+		+ "на моём экспериментальном магнитном погрузчике?! Входная дверь заблокировалась. " \
+		+ "На полу плазма. В заказе написано: доставить лично в руки в Сектор-10."
+	var sizes: Array[Vector2] = [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]
+	var fit_ok := true
+	var grows := true
+	var inside_ok := true
+	var clear_ok := true
+	for raw_size in sizes:
+		var viewport_size: Vector2 = raw_size
+		var short_content := DialogueLayout.apply(panel, viewport_size,
+			short_text, DialogueBox.TEXT_FONT_SIZE)
+		var short_h := panel.offset_bottom - panel.offset_top
+		DialogueLayout.apply(panel, viewport_size, long_text, DialogueBox.TEXT_FONT_SIZE)
+		var long_h := panel.offset_bottom - panel.offset_top
+		var pad := DialogueLayout.style_pad(panel)
+		var block := DialogueLayout.block_side(short_content.x)
+		var margin := DialogueLayout.text_margin(short_content.x, block)
+		var inner_w := maxf(short_content.x - 2.0 * margin, 1.0)
+		var text_h := DialogueLayout.text_height(long_text, inner_w,
+			DialogueBox.TEXT_FONT_SIZE)
+		# Текст, имя и подсказка обязаны поместиться внутри панели.
+		var needed := pad + DialogueLayout.NAME_LINE_H + DialogueLayout.GAP \
+			+ text_h + DialogueLayout.HINT_LINE_H
+		if needed > long_h + 1.0:
+			fit_ok = false
+		# Портрет — квадрат внутри содержимого панели.
+		if block > short_content.y + 1.0:
+			inside_ok = false
+		# Поле текста шире портрета: реплика не налезает на фото.
+		if margin < block:
+			clear_ok = false
+		# Длинная реплика не может дать панель ниже короткой, даже если
+		# высоту задаёт квадратный портрет, а не текст.
+		if long_h < short_h:
+			grows = false
+	_check("диалоги: длинная реплика не выходит за панель на всех окнах", fit_ok)
+	_check("диалоги: портрет влезает в панель по высоте", inside_ok)
+	_check("диалоги: панель не ужимается под длинную реплику", grows)
+	_check("диалоги: текст не налезает на портреты", clear_ok)
+	_check("диалоги: поле текста применяется к метке",
+		text_label.offset_left > 0.0)
+	box.queue_free()
+	await get_tree().process_frame
 
 
 # ------------------------------------------------------------- IntroComic
@@ -274,6 +336,21 @@ func _check_comic_direct() -> void:
 
 	await _check_comic_geometry_stability()
 
+	# Пауза перед новым кадром: последняя реплика кадра не открывает следующий
+	# кадр мгновенно — ждём PANEL_HOLD секунд, и клик прерывает ожидание.
+	comic.play()
+	await get_tree().process_frame
+	var steps_in_panel := comic.current_panel_steps()
+	for i in range(steps_in_panel):
+		comic.advance()
+	_check("комикс: после последней реплики кадра ждём, а не открываем следующий",
+		comic.is_awaiting_panel() and comic.visible_panels() == 1)
+	_check("комикс: ожидание подкреплено таймером PANEL_HOLD",
+		comic.get("_hold_tween") != null)
+	comic.advance()
+	_check("комикс: клик во время ожидания открывает следующий кадр",
+		comic.visible_panels() == 2 and not comic.is_awaiting_panel())
+
 	comic.skip()
 	await get_tree().create_timer(0.4).timeout
 	_check("комикс: skip() даёт finished(true)",
@@ -365,8 +442,8 @@ func _check_comic_geometry_stability() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	comic.play()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# Кадр проявляется твином PANEL_FADE — без паузы он ещё прозрачен.
+	await get_tree().create_timer(IntroComic.PANEL_FADE + 0.15).timeout
 
 	var start := _comic_frame_state(comic)
 	# Кадры выезжают по очереди: на старте открыт и виден только первый.
@@ -387,8 +464,7 @@ func _check_comic_geometry_stability() -> void:
 	var guard := 0
 	while comic.visible_panels() < 2 and comic.is_playing() and guard < 100:
 		comic.advance()
-		await get_tree().process_frame
-		await get_tree().process_frame
+		await get_tree().create_timer(0.05).timeout
 		# Второй кадр выехал — его появление и есть ожидаемое изменение.
 		if comic.visible_panels() >= 2:
 			break
@@ -566,6 +642,7 @@ func _check_narration_direct() -> void:
 	_check("нарратив: show_intro(level_03)", box.show_intro("level_03"))
 	_check("нарратив: интро открыто на 2 реплики",
 		box.is_open() and box.mode() == NarrationBox.MODE_INTRO and box.line_count() == 2)
+	await _check_narration_geometry(box)
 	_advance_line(box)
 	_advance_line(box)
 	_check("нарратив: интро закрылось после последней реплики", not box.is_open())
@@ -591,6 +668,31 @@ func _check_narration_direct() -> void:
 func _advance_line(box: NarrationBox) -> void:
 	box.advance()
 	box.advance()
+
+
+## Общая вёрстка интро/интеркома: панель растянута под реплику, портреты
+## квадратные и целиком внутри рамки, текст не выходит за панель.
+func _check_narration_geometry(box: NarrationBox) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var panel := box.get_node("Root/Panel") as Control
+	var left_block := box.get_node("Root/Panel/Inner/LeftBlock") as Control
+	var left_portrait := box.get_node("Root/Panel/Inner/LeftBlock/Portrait") as Control
+	var right_portrait := box.get_node("Root/Panel/Inner/RightBlock/Portrait") as Control
+	var text_label := box.get_node("Root/Panel/Inner/TextLabel") as Control
+	var panel_rect := panel.get_global_rect()
+	_check("вёрстка нарратива: панель вмещает оба портрета",
+		panel_rect.encloses(left_portrait.get_global_rect())
+			and panel_rect.encloses(right_portrait.get_global_rect()))
+	_check("вёрстка нарратива: портрет квадратный",
+		left_portrait.size.x > 16.0
+			and absf(left_portrait.size.x - left_portrait.size.y) < 2.0)
+	_check("вёрстка нарратива: текст реплики внутри панели",
+		panel_rect.encloses(text_label.get_global_rect()))
+	_check("вёрстка нарратива: панель внутри окна",
+		box.get_viewport().get_visible_rect().encloses(panel_rect))
+	_check("вёрстка нарратива: подписей под портретами нет",
+		left_block.get_node_or_null("Name") == null)
 
 
 # ------------------------------------------------------------------- main
@@ -629,12 +731,17 @@ func _check_main_flow() -> void:
 	_check("main: PLAY запускает комикс", comic.is_playing())
 	_check("main: под комиксом открыт диалог level_01",
 		box.is_open() and box.current_key() == "level_01")
+	var hud: GameHUD = main.get_node("HUD")
+	_check("main: открытый диалог скрывает HUD", not hud.visible)
 	comic.skip()
 	await get_tree().create_timer(0.35).timeout
 	_check("main: Esc/Start закрыл комикс", not comic.is_playing())
 	_check("main: диалог level_01 остался открыт", box.is_open())
 	box.skip()
 	await get_tree().process_frame
+	_check("main: после диалога HUD снова виден", hud.visible)
+	_check("main: подпись куратора под фото не показывается",
+		not (hud.get_node("Root/LevelLabel") as Label).visible)
 
 	# 2. level_03: intro с паузой, музыка не глушится, ввод заблокирован.
 	main.call("_load_level", LevelRegistry.index_of("level_03"))

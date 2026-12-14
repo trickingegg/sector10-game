@@ -98,6 +98,7 @@ godot --headless --path . --quit-after 180 res://scenes/main/main.tscn   # smoke
 | `test_stage3.tscn` | characters, portraits, dialogues, audio, elevator overlay | 163 checks |
 | `test_stage4.tscn` | main screen integration and Input Map | 39 checks |
 | `test_narrative.tscn` | intro comic steps/layout, intros, entry toasts, radio barks, intercom low-pass, input gates | 93 checks |
+| `test_pixel_fx.tscn` | pixelfx sheets: JSON metadata, AtlasTexture frames, 3D portal sprite, 2D transition overlay | all checks pass |
 
 ## Project layout
 
@@ -117,6 +118,7 @@ data/localization/  ru / en strings
 data/dialogues/     starter radio dialogues (proto_dialogues.json)
 data/narrative/     narrative.json, barks.json, comic.json
 assets/comic/       panel_01..08.png (procedural placeholders are used when missing)
+assets/fx/          pixelfx sprite sheets + Aseprite JSON (MIT, see LICENSE.txt / NOTICE.md)
 tests/              level and stage checks
 docs/               export guide, simulator reference, AI integration notes
 ```

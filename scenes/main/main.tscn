@@ -1,6 +1,7 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scenes/ui/pixel_fx_overlay.gd" id="11_fx_overlay"]
 [ext_resource type="PackedScene" path="res://scenes/board/board_3d.tscn" id="2_board"]
 [ext_resource type="PackedScene" path="res://scenes/platform/platform_3d.tscn" id="3_platform"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
@@ -35,3 +36,6 @@ placement = "bark"
 [node name="CornerToast" parent="." instance=ExtResource("9_toast")]
 
 [node name="IntroComic" parent="." instance=ExtResource("10_comic")]
+
+[node name="PixelFxOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("11_fx_overlay")

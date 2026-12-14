@@ -59,3 +59,19 @@
 - MCP: [`.roo/mcp.json`](../.roo/mcp.json) — проектный, версионируется вместе с репозиторием.
 - Правила: `.roo/rules/` (этот файл).
 - Скилл: `.roo/skills/sector10-godot-dev/` — синхронизируется с `.github/skills/sector10-godot-dev/`.
+- Библиотека внешних скиллов: [`.roo/skills-library/`](../skills-library/README.md)
+  (10 скиллов из awesome-gamedev-agent-skills). Roo её не сканирует — по умолчанию
+  выключено. Перед задачей по теме прочитать `skills-library/<name>/SKILL.md`;
+  если скилл нужен весь диалог — временно скопировать папку в `.roo/skills/`
+  и удалить после задачи.
+
+| Тема задачи | Скилл(ы) |
+|---|---|
+| сетка, undo, солвер, сложность уровней | `puzzle` |
+| headless-тесты, exit code, CI | `godot-gdscript-headless-testing` |
+| сохранение прогресса, миграции | `save-systems` |
+| HUD/меню/бабблы, фокус, доступность | `game-ui-ux` + `godot-ui-control` |
+| juice: тряска, hit-stop, твины | `game-feel` |
+| шины, ducking, адаптивная музыка | `audio-design` + `godot-audio` |
+| диалоги/барки, JSON-граф условий | `dialogue-systems` |
+| ГДД, сверка доков с кодом | `game-docs` |

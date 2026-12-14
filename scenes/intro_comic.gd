@@ -46,6 +46,9 @@ const FADE_OUT_SKIP := 0.16
 const PANEL_FADE := 0.22
 const STEP_FADE := 0.20
 const PAGE_SLIDE := 0.35
+## Пауза перед открытием следующего кадра: после последней реплики кадра
+## игрок либо нажимает «далее», либо ждёт пять секунд.
+const PANEL_HOLD := 5.0
 ## Боковые отступы PageHost (offset_left/offset_right в intro_comic.tscn).
 const PAGE_SIDE_MARGIN := 16.0
 ## Ширина речевого облачка от ширины арта и отступ от края.
@@ -98,6 +101,9 @@ var _steps_shown := 0
 var _playing := false
 var _finishing := false
 var _tween: Tween = null
+## Реплики кадра кончились: ждём клик или PANEL_HOLD секунд.
+var _awaiting_panel := false
+var _hold_tween: Tween = null
 
 
 func _ready() -> void:
@@ -127,6 +133,8 @@ func play() -> void:
 	_kill_tween()
 	_playing = true
 	_finishing = false
+	_awaiting_panel = false
+	_kill_hold()
 	_page_index = 0
 	_local_panel = 0
 	_step_index = 0
@@ -152,14 +160,48 @@ func play() -> void:
 
 
 ## Следующий шаг-картинка, следующий кадр, страница или финиш.
+## После последней реплики кадра новый кадр не выезжает мгновенно:
+## сначала PANEL_HOLD секунд покоя, которую прерывает нажатие.
 func advance() -> void:
 	if not _playing or _finishing:
+		return
+	if _awaiting_panel:
+		_open_next_panel()
 		return
 	var steps: Array = _steps[_page_index][_local_panel]
 	if _step_index + 1 < steps.size():
 		_step_index += 1
 		_show_step()
 		return
+	if _has_more_panels():
+		_begin_panel_hold()
+		return
+	_finish(false)
+
+
+## Признак, что за текущим кадром есть продолжение.
+func _has_more_panels() -> bool:
+	if _local_panel + 1 < (_frames[_page_index] as Array).size():
+		return true
+	return _page_index + 1 < _pages.size()
+
+
+## Пауза перед следующим кадром. Tween умирает вместе со сценой, поэтому
+## свободный экземпляр не «доживает» до открытия следующего кадра.
+func _begin_panel_hold() -> void:
+	if _awaiting_panel:
+		return
+	_awaiting_panel = true
+	_kill_hold()
+	_hold_tween = create_tween()
+	_hold_tween.tween_interval(PANEL_HOLD)
+	_hold_tween.tween_callback(_open_next_panel)
+
+
+## Открыть следующий кадр или страницу. Сбрасывает ожидание и гасит таймер.
+func _open_next_panel() -> void:
+	_awaiting_panel = false
+	_kill_hold()
 	var frames: Array = _frames[_page_index]
 	if _local_panel + 1 < frames.size():
 		_open_panel(_page_index, _local_panel + 1, true)
@@ -168,6 +210,12 @@ func advance() -> void:
 		_go_to_page(_page_index + 1)
 		return
 	_finish(false)
+
+
+func _kill_hold() -> void:
+	if _hold_tween != null and _hold_tween.is_valid():
+		_hold_tween.kill()
+	_hold_tween = null
 
 
 ## Пропустить весь комикс.
@@ -179,6 +227,11 @@ func skip() -> void:
 
 func is_playing() -> bool:
 	return _playing
+
+
+## Реплики кадра кончились и ждём клик или PANEL_HOLD секунд.
+func is_awaiting_panel() -> bool:
+	return _awaiting_panel
 
 
 func panel_count() -> int:
@@ -898,6 +951,9 @@ func _open_panel(page_i: int, panel_i: int, animate: bool) -> void:
 	_local_panel = panel_i
 	_step_index = 0
 	_opened_panels += 1
+	# Новый кадр пришёл — ожидание предыдущего больше не актуально.
+	_awaiting_panel = false
+	_kill_hold()
 	# Кадр открывается в своей очереди: реплики предыдущего уже показаны,
 	# поэтому страница заполняется постепенно, а не показывает всё сразу.
 	_reset_panel_text(page_i, panel_i)
@@ -1085,6 +1141,8 @@ func _finish(skipped: bool, animate: bool = true) -> void:
 		return
 	_finishing = true
 	_playing = false
+	_awaiting_panel = false
+	_kill_hold()
 	if not animate:
 		_root.visible = false
 		_root.modulate.a = 0.0

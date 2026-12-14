@@ -26,3 +26,6 @@ desktop.ini
 .gemini/
 gcp-oauth.keys.json
 tokens.json
+
+# Лог прогонов Godot
+.c2.log

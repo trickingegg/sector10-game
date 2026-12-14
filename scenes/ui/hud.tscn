@@ -79,6 +79,7 @@ theme_override_font_sizes/font_size = 76
 text = "60°C"
 
 [node name="LevelLabel" type="Label" parent="Root"]
+visible = false
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0

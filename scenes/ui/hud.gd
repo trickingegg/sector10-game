@@ -93,6 +93,7 @@ var _portrait_panel: PanelContainer = null
 var _portrait_rect: TextureRect = null
 var _portrait_style: StyleBoxFlat = null
 var _mute_label: Label = null
+var _stars_label: Label = null
 var _beat_time := 0.0
 
 var _aim_root: Control = null
@@ -353,6 +354,23 @@ func _build_portrait() -> void:
 	_portrait_panel.add_child(_portrait_rect)
 	root.add_child(_portrait_panel)
 
+	# Звёзды комнаты: отдельная строка над портретом. Раньше они дописывались
+	# к подписи уровня, а её больше нет — куратора узнаём по фото.
+	_stars_label = Label.new()
+	_stars_label.name = "StarsLabel"
+	_stars_label.text = ""
+	_stars_label.visible = false
+	_stars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stars_label.add_theme_font_size_override("font_size", 34)
+	_stars_label.add_theme_color_override("font_color", COLOR_WARM)
+	_stars_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stars_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_stars_label.offset_left = -260.0
+	_stars_label.offset_top = -float(PORTRAIT_SIZE) - 152.0
+	_stars_label.offset_right = -24.0
+	_stars_label.offset_bottom = -float(PORTRAIT_SIZE) - 112.0
+	root.add_child(_stars_label)
+
 	_mute_label = Label.new()
 	_mute_label.name = "MuteLabel"
 	_mute_label.text = "ЗВУК ВЫКЛ"
@@ -455,31 +473,35 @@ func temp_text() -> String:
 	return _temp_label.text
 
 
-## Звёзды, заработанные в текущей комнате: «★★★» рядом с названием уровня.
+## Звёзды, заработанные в текущей комнате: «★★★» строкой над портретом.
 func show_victory_stars(stars: int) -> void:
-	if stars <= 0:
+	if stars <= 0 or _stars_label == null:
 		return
-	_level_label.text = "%s %s" % [_level_label.text, "★".repeat(stars)]
-	_level_label.add_theme_color_override("font_color", COLOR_WARM if stars >= 3 else COLOR_COLD)
+	_stars_label.text = "★".repeat(stars)
+	_stars_label.add_theme_color_override("font_color",
+		COLOR_WARM if stars >= 3 else COLOR_COLD)
+	_stars_label.visible = true
 
 
-## Римская цифра уровня + имя куратора + портрет куратора.
+## Портрет и подпись куратора. Сама подпись в кадре не видна
+## (`LevelLabel.visible = false`): куратора узнаём по фото, а строка под ним
+## только засоряла экран. Текст остаётся, чтобы тесты и статистика работали.
 func set_level(index: int, curator_key: String) -> void:
 	var roman := ROMAN[index] if index >= 0 and index < ROMAN.size() else str(index + 1)
 	var curator: String = CURATORS.get(curator_key, curator_key)
 	_level_label.text = "%s · %s" % [roman, curator]
 	_level_label.add_theme_color_override("font_color", COLOR_DIM)
-	if _portrait_rect != null:
-		_portrait_rect.texture = Portraits.get_portrait(curator_key)
-	var brand = Portraits.BRAND.get(curator_key, COLOR_COLD)
-	if _portrait_style != null and brand is Color:
-		_portrait_style.border_color = brand
+	_apply_curator(curator_key)
 
 
 ## Секретное Межэтажье 1.5 не имеет римской цифры: показываем свою подпись.
 func set_secret_level(curator_key: String) -> void:
 	var curator: String = CURATORS.get(curator_key, curator_key)
 	_level_label.text = "1.5 · %s" % curator
+	_apply_curator(curator_key)
+
+
+func _apply_curator(curator_key: String) -> void:
 	if _portrait_rect != null:
 		_portrait_rect.texture = Portraits.get_portrait(curator_key)
 	var brand = Portraits.BRAND.get(curator_key, COLOR_COLD)

@@ -14,14 +14,8 @@ const DATA_PATH := "res://data/dialogues/proto_dialogues.json"
 ## Скорость печатной машинки, символов в секунду.
 const TYPE_SPEED := 46.0
 const HOP := 12.0
-## Высота строки имени говорящего и подсказки управления внутри панели.
-const NAME_LINE_H := 32.0
-const NAME_GAP := 6.0
-const HINT_LINE_H := 26.0
 ## Размер шрифта реплики — должен совпадать с theme_override в dialogue_box.tscn.
 const TEXT_FONT_SIZE := 22
-## Сколько места резервируем, когда текста ещё нет.
-const DEFAULT_TEXT_H := 34.0
 const COLOR_ACTIVE := Color(1, 1, 1, 1)
 const COLOR_IDLE := Color(0.38, 0.43, 0.55, 0.9)
 ## Подсказка управления: клавиатура, мышь и геймпад одновременно.
@@ -67,119 +61,32 @@ func _ready() -> void:
 	_fit_portrait_blocks.call_deferred()
 
 
-## Держит панель в кадре и подгоняет её ВЫСОТУ под текущий текст.
-##
-## Панель не может иметь фиксированную высоту: реплика на 4 строки не влезает
-## в прежние 256 px, и текст рисовался поверх имени говорящего и подсказки.
-## Считаем нужную высоту по фактическому тексту и растягиваем панель вверх.
+## Держит панель в кадре и подгоняет её высоту под текущий текст.
+## Геометрия общая с NarrationBox — см. DialogueLayout.
 func _layout_dialogue() -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
-		return
-	var side_margin := minf(96.0, viewport_size.x * 0.05)
-	var bottom_margin := minf(64.0, viewport_size.y * 0.06)
-	var top_margin := minf(48.0, viewport_size.y * 0.04)
-	var available_height := maxf(viewport_size.y - bottom_margin - top_margin, 0.0)
-	var panel_height := clampf(_needed_panel_height(viewport_size.x - 2.0 * side_margin),
-		180.0, available_height)
-	_panel.offset_left = side_margin
-	_panel.offset_right = -side_margin
-	_panel.offset_top = -(bottom_margin + panel_height)
-	_panel.offset_bottom = -bottom_margin
-	call_deferred("_fit_portrait_blocks")
-
-
-## Высота панели под текущий текст реплики.
-##
-## Слагаемые: отступы стиля сверху и снизу, строка имени, зазор, сам текст на
-## `panel_width − 2 * text_margin` и подсказка управления снизу.
-## Ограничение по портрету: панель не ниже блока портрета, иначе он обрежется.
-func _needed_panel_height(panel_width: float) -> float:
-	var style := _panel.get_theme_stylebox("panel") as StyleBox
-	var pad_v := 48.0
-	if style != null:
-		pad_v = style.get_minimum_size().y
-	var text_margin := _text_margin_for(panel_width)
-	var inner_w := maxf(120.0, panel_width - 2.0 * text_margin)
-	var text_h := _measure_text(inner_w)
-	var needed := pad_v + NAME_LINE_H + NAME_GAP + text_h + HINT_LINE_H
-	var block_h := minf(192.0, maxf(96.0, panel_width * 0.16))
-	return maxf(needed, block_h + pad_v)
-
-
-## Боковой отступ текста с учётом ширины портрета.
-func _text_margin_for(panel_width: float) -> float:
-	var portrait_w := minf(176.0, panel_width * 0.18)
-	return minf(196.0,
-		maxf(portrait_w + 20.0, maxf(48.0, (panel_width - 80.0) * 0.5)))
-
-
-## Высота, которую займёт текст реплики при заданной ширине.
-##
-## Считаем ТОЛЬКО по метрикам шрифта. Пробный Label здесь не годится: пока он
-## не в дереве, autowrap при нулевой ширине оценивает себя по одной букве на
-## строку и возвращает километровую высоту — панель раздувалась на пол-экрана.
-func _measure_text(width: float) -> float:
-	if _full_text.is_empty():
-		return DEFAULT_TEXT_H
-	var font := ThemeDB.fallback_font
-	var line_h := maxf(font.get_height(TEXT_FONT_SIZE), 1.0)
-	var span := font.get_multiline_string_size(
-		_full_text, HORIZONTAL_ALIGNMENT_LEFT, maxf(width, 40.0),
-		TEXT_FONT_SIZE).y
-	var lines := maxi(1, int(ceilf(span / line_h)))
-	# Межстрочный интервал темы добавлен запасом 15 %.
-	return float(lines) * line_h * 1.15 + 4.0
-
-
-## Внутреннее содержимое панели. `_inner.size` бывает нулевым в самом первом
-## кадре (контейнеры получают размер только после layout-прохода), а любая
-## арифметика от нуля даёт нулевые портреты и `text_margin = 48` — текст
-## налезал на блоки. Поэтому считаем от размера панели минус её отступы.
-func _content_size() -> Vector2:
-	if _inner.size.x > 1.0 and _inner.size.y > 1.0:
-		return _inner.size
-	var fallback := _panel.size
-	if fallback.x <= 1.0 or fallback.y <= 1.0:
-		# Панель тоже ещё не посчитана — берём её offset-размер.
-		fallback = Vector2(
-			maxf(_panel.offset_right - _panel.offset_left, 1.0),
-			maxf(_panel.offset_bottom - _panel.offset_top, 1.0))
-	var style := _panel.get_theme_stylebox("panel") as StyleBox
-	if style != null:
-		fallback -= Vector2(
-			style.get_minimum_size().x, style.get_minimum_size().y)
-	return Vector2(maxf(fallback.x, 1.0), maxf(fallback.y, 1.0))
+	var content := DialogueLayout.apply(_panel,
+		get_viewport().get_visible_rect().size, _full_text, TEXT_FONT_SIZE)
+	if content != Vector2.ZERO:
+		call_deferred("_fit_portrait_blocks")
 
 
 func _fit_portrait_blocks() -> void:
 	if not is_inside_tree():
 		return
-	var content_size := _content_size()
-	# Портрет — квадрат: ширина ограничена и долей панели, и её высотой.
-	var portrait_width := minf(176.0, minf(content_size.x * 0.18, content_size.y))
-	var block_height := minf(192.0, content_size.y)
-	var text_margin := minf(196.0,
-		maxf(portrait_width + 20.0, maxf(48.0, (content_size.x - 80.0) * 0.5)))
+	var content := DialogueLayout.content_size(_panel, _inner)
 	if _hop_tween != null and _hop_tween.is_valid():
 		_hop_tween.kill()
 	_hop_tween = null
 
-	_left_block.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_left_block.position = Vector2.ZERO
-	_left_block.size = Vector2(portrait_width, block_height)
-	_right_block.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_right_block.position = Vector2(maxf(content_size.x - portrait_width, 0.0), 0.0)
-	_right_block.size = Vector2(portrait_width, block_height)
-	_left_portrait.offset_bottom = -minf(24.0, block_height * 0.14)
-	_right_portrait.offset_bottom = -minf(24.0, block_height * 0.14)
-
-	_speaker_label.offset_left = text_margin
-	_speaker_label.offset_right = -text_margin
-	_text_label.offset_left = text_margin
-	_text_label.offset_right = -text_margin
-	_hint_label.offset_left = text_margin
-	_hint_label.offset_right = -text_margin
+	_speaker_label.offset_top = 0.0
+	_speaker_label.offset_bottom = DialogueLayout.NAME_LINE_H
+	_text_label.offset_top = DialogueLayout.NAME_LINE_H + DialogueLayout.GAP
+	_text_label.offset_bottom = -DialogueLayout.HINT_LINE_H
+	_hint_label.offset_top = -DialogueLayout.HINT_LINE_H
+	_hint_label.offset_bottom = -2.0
+	DialogueLayout.fit_blocks(content, _left_block, _right_block,
+		_left_portrait, _right_portrait,
+		[_speaker_label, _text_label, _hint_label])
 	_left_base = _left_block.position
 	_right_base = _right_block.position
 
@@ -282,18 +189,9 @@ func show_dialogue(key: String) -> bool:
 	return true
 
 
-## Прячем HUD целиком, пока открыта панель диалога.
-##
-## HUD живёт в отдельном CanvasLayer и рисуется поверх нашей панели из-за
-## порядка добавления в дерево. Скрываем сам слой: состояние детей (MuteLabel,
-## RealtimeBadge, AimFocus, оверлеи) остаётся нетронутым, и после диалога
-## HUD возвращается ровно таким, каким был.
+## Прячем HUD целиком, пока открыта панель диалога (общая логика обоих ящиков).
 func _set_hud_hidden(hidden: bool) -> void:
-	if not is_inside_tree():
-		return
-	var hud := get_parent().get_node_or_null("HUD") if get_parent() != null else null
-	if hud is CanvasLayer:
-		(hud as CanvasLayer).visible = not hidden
+	DialogueLayout.set_hud_hidden(self, hidden)
 
 
 ## Следующая реплика или мгновенная допечатка текущей.

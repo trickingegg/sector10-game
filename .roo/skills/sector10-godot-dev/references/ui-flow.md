@@ -2,6 +2,13 @@
 
 ## HUD и температура
 
+- Подпись `Root/LevelLabel` в кадре **не видна** (`visible = false`): текст
+  `I · Алиса` остаётся для тестов и статистики, но на экран не выводится —
+  куратора узнаём по портрету. Звёзды комнаты идут отдельной строкой
+  `Root/StarsLabel` над портретом (`show_victory_stars`).
+- Пока открыт диалог (`DialogueBox`/`NarrationBox`), весь слой HUD скрыт через
+  `DialogueLayout.set_hud_hidden`: иначе температура и портрет куратора
+  просвечивают сквозь панель из-за порядка CanvasLayer.
 - `hud.set_temp_precise(value: float, enabled: bool, realtime := false, temp_start := 60.0)`
   — основной вызов; `set_temp(int, bool)` — устаревшая двухаргументная форма.
 - В `realtime`-комнате температура показывается с десятыми (`48.5°C`), плюс

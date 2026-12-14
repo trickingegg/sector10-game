@@ -14,6 +14,19 @@
   и `Space`/`Enter`/ЛКМ обрабатывает сама панель. Автопоказ — `AUTO_DIALOGUES`
   в `main.gd` (`level_01` — Алиса, `level_06` — Борис), повторно по `L`.
   Защита от повторов — `_shown_dialogues`.
+- **Одна геометрия у обеих панелей.** `DialogueBox` и `NarrationBox` считают
+  вёрстку одним кодом — `scripts/ui/dialogue_layout.gd` (`class_name DialogueLayout`):
+  `apply(panel, viewport_size, text, font_size)` растягивает панель по фактической
+  высоте текста, `fit_blocks(...)` ставит квадратные портреты по краям и поля
+  текста, `content_size(...)` берёт размер от offsets (а не от `inner.size`,
+  который на первом кадре нулевой), `set_hud_hidden(box, hidden)` прячет HUD на
+  время диалога. Подписей под портретами нет ни на одном уровне (ноды `Name`
+  удалены из tscn) — кто говорит, видно по `SpeakerLabel`. Любая правка вёрстки
+  диалогов делается **только здесь**, обе панели подхватят её сами.
+- **HUD на время диалога скрыт.** `CanvasLayer` HUD рисуется поверх панели, из-за
+  чего температура и портрет куратора просвечивали сквозь диалог. Скрывается весь
+  слой (`visible = false`), состояние детей не трогаем; `main._load_level`,
+  `_show_elevator`, `_show_final` закрывают оба диалога перед показом оверлеев.
 - **Звук.** `AudioManager` — дочерний узел `main`, **не автозагруз**. Шины
   `Music`/`SFX` создаются программно (`_ensure_buses()`), на `Music` висит
   `AudioEffectLowPassFilter`. Если `res://assets/audio/bgm_sector10.ogg` есть —
@@ -59,9 +72,13 @@
 - **`IntroComic` (слой 30).** Непрозрачный `Backdrop #05070F`, 1600×900,
   масштабируется под окно. `play()`, `advance()`, `skip()`, `is_playing()`,
   `panel_count()`, `visible_panels()`, `page_index()`, `page_count()`,
-  `page_layout(page)`, сигнал `finished(skipped)`. Управление:
-  `Space/Enter/ЛКМ/A` — следующий шаг/кадр, `Esc/Start/B` — пропуск.
+  `page_layout(page)`, `is_awaiting_panel()`, сигнал `finished(skipped)`.
+  Управление: `Space/Enter/ЛКМ/A` — следующий шаг/кадр, `Esc/Start/B` — пропуск.
   PNG берётся из `assets/comic/panel_XX[_N].png`, иначе процедурная заглушка.
+- **Пауза между кадрами.** Кончились реплики кадра — новый кадр не выезжает
+  сразу: `advance()` включает ожидание (`_awaiting_panel`, твин `PANEL_HOLD = 5 с`),
+  следующее нажатие открывает кадр немедленно, иначе он откроется сам через 5 с.
+  Таймер на `Tween`, а не на `await create_timer`: твин умирает вместе со сценой.
 
 #### Раскладки страниц (Max Payne)
 
