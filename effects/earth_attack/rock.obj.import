@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dg22nbxgh0eph"
+path="res://.godot/imported/rock.obj-37166ac05953b356477ca389e747a697.mesh"
+
+[deps]
+
+files=["res://.godot/imported/rock.obj-37166ac05953b356477ca389e747a697.mesh"]
+
+source_file="res://effects/earth_attack/rock.obj"
+dest_files=["res://.godot/imported/rock.obj-37166ac05953b356477ca389e747a697.mesh", "res://.godot/imported/rock.obj-37166ac05953b356477ca389e747a697.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
