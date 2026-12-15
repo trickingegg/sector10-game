@@ -73,14 +73,6 @@ const COLOR_GLASS_GREEN := Color("#3E5F47")
 
 ## Подогреватель: парящая вращающаяся термо-ячейка с тёплым свечением.
 const HEATER_HEIGHT := 0.62
-## Спрайты pixelfx (res://assets/fx): портал и подбор подогревателя.
-const FX_PORTAL_PAD := "teleporter-pad"
-const FX_COLLECT_BURST := "collect-burst"
-const FX_HIT_SPARK := "hit-spark"
-## Клетка = 1.0 мира; 96 px подушки портала ~1.7 клетки (заметно в ортокадре).
-const FX_PORTAL_PIXEL := 0.018
-const FX_COLLECT_PIXEL := 0.012
-const FX_HIT_SPARK_PIXEL := 0.014
 const HEATER_BOB := 0.05
 const HEATER_BOB_SPEED := 2.2
 const HEATER_SPIN := 1.8
@@ -108,8 +100,6 @@ var _robo_arms: Array[Node3D] = []
 var _rotator_arrows: Array[Node3D] = []
 ## Светящиеся панели портала: обновляются при sync().
 var _portal_meshes: Array[MeshInstance3D] = []
-## Спрайты-подушки портала (teleporter-pad); видны, пока портал активен.
-var _portal_pads: Array[AnimatedSprite3D] = []
 var _preview_root: Node3D = null
 var _fx_root: Node3D = null
 var _anim_tweens: Array[Tween] = []
@@ -213,9 +203,7 @@ func apply_collected_heaters(cells: Array[Vector2i]) -> void:
 		var node: Node3D = _heaters[cell]
 		if not is_instance_valid(node) or not node.visible:
 			continue
-		var burst_at := node.position + Vector3(0.0, HEATER_HEIGHT, 0.0)
-		_burst_at(burst_at, COLOR_HAZARD, 18)
-		play_pixel_fx(FX_COLLECT_BURST, burst_at, FX_COLLECT_PIXEL)
+		_burst_at(node.position + Vector3(0.0, HEATER_HEIGHT, 0.0), COLOR_HAZARD, 18)
 		var tween := create_tween()
 		tween.set_parallel(true)
 		tween.tween_property(node, "scale", Vector3(0.05, 0.05, 0.05), 0.18) \
@@ -224,11 +212,6 @@ func apply_collected_heaters(cells: Array[Vector2i]) -> void:
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.chain().tween_callback(func() -> void: node.visible = false)
 		_anim_tweens.append(tween)
-
-
-## Вспышка hit-spark в точке удара платформы о стену/торец.
-func pixel_impact(at: Vector3) -> void:
-	play_pixel_fx(FX_HIT_SPARK, at + Vector3(0.0, 0.12, 0.0), FX_HIT_SPARK_PIXEL)
 
 
 ## Упругий отклик пропса на удар платформой (squash & stretch ~125 BPM).
@@ -296,22 +279,6 @@ func kill_anims() -> void:
 			node.queue_free()
 	_fx_nodes.clear()
 	_apply_pose()
-
-
-## Одноразовый pixelfx-спрайт в точке мира. Узел сам освобождается по концу
-## анимации и попадает в _fx_nodes, чтобы kill_anims() его снял при Z/R.
-func play_pixel_fx(fx_name: String, at: Vector3, pixel_size: float) -> AnimatedSprite3D:
-	if _fx_root == null:
-		return null
-	var sprite := PixelFx.make_sprite_3d(fx_name, pixel_size)
-	if sprite == null:
-		return null
-	sprite.position = at
-	_fx_root.add_child(sprite)
-	_fx_nodes.append(sprite)
-	sprite.animation_finished.connect(func() -> void: _free_fx(sprite))
-	sprite.play(PixelFx.ANIM)
-	return sprite
 
 
 func toggle_camera_angle() -> void:
@@ -655,7 +622,6 @@ func _clear_geometry() -> void:
 	_robo_arms.clear()
 	_rotator_arrows.clear()
 	_portal_meshes.clear()
-	_portal_pads.clear()
 	for child in _geometry.get_children():
 		_geometry.remove_child(child)
 		child.queue_free()
@@ -767,20 +733,9 @@ func _build_portal_gate(cell: Vector2i, side: String) -> void:
 	floor_glow.set_meta("portal_floor", true)
 	_portal_meshes.append(floor_glow)
 
-	# Pixelfx-подушка портала (световой столб и кольца) поверх площадки.
-	var pad := PixelFx.make_sprite_3d(FX_PORTAL_PAD, FX_PORTAL_PIXEL)
-	if pad != null:
-		pad.position = grid_to_world(cell.x, cell.y) + Vector3(0.0, 0.06, 0.0)
-		_geometry.add_child(pad)
-		pad.play(PixelFx.ANIM)
-		_portal_pads.append(pad)
-
 
 func _refresh_portal() -> void:
 	var active := _sim != null and _sim.portal_active
-	for pad in _portal_pads:
-		if is_instance_valid(pad):
-			pad.visible = active
 	var gate_energy := 5.0 if active else 0.35
 	var floor_energy := 1.6 if active else 0.18
 	for mesh in _portal_meshes:
