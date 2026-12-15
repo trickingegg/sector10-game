@@ -6,12 +6,12 @@ extends Node3D
 ## Запуск: <godot> --path . res://scenes/debug/demo_textures_fx.tscn
 
 const PRESETS: Array[Dictionary] = [
-	{"title": "Искры (spotlight_1, additive)", "tex": "alpha/spotlight_1.png", "mode": "sparks"},
+	{"title": "Искры (effect_1, additive)", "tex": "alpha/effect_1.png", "mode": "sparks"},
 	{"title": "Глоу-вспышка (spotlight_4, additive)", "tex": "alpha/spotlight_4.png", "mode": "burst"},
 	{"title": "Сфера огня (effect_2, additive)", "tex": "alpha/effect_2.png", "mode": "sphere"},
-	{"title": "Дым-клубы (floaty_64, alpha)", "tex": "extra/floaty_64.png", "mode": "smoke"},
-	{"title": "Звёздная пыль (effect_4, additive)", "tex": "alpha/effect_4.png", "mode": "dust"},
-	{"title": "Кольцо-вспышка (offset_glow, additive)", "tex": "extra/offset_glow.png", "mode": "ring"},
+	{"title": "Звёзды (spotlight_6, additive)", "tex": "alpha/spotlight_6.png", "mode": "stars"},
+	{"title": "Вихрь (effect_4, additive)", "tex": "alpha/effect_4.png", "mode": "vortex"},
+	{"title": "Вспышка-звезда (spotlight_7, additive)", "tex": "alpha/spotlight_7.png", "mode": "flash"},
 ]
 
 const TEX_DIR := "res://assets/vfx_textures/"
@@ -33,16 +33,22 @@ func _ready() -> void:
 	env.environment = e
 	add_child(env)
 
+	# Ортокамера 53° нацелена на центр поля: раньше камера смотрела на z≈4.5,
+	# из-за чего частицы в начале координат уезжали вверх кадра.
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 5.5
-	cam.position = Vector3(0.0, 10.0, 12.0)
-	cam.rotation_degrees = Vector3(-53.0, 0.0, 0.0)
+	var pitch := deg_to_rad(53.0)
+	var dist := 15.0
+	var target := Vector3(0.0, 1.0, 0.0)
+	cam.position = target + Vector3(0.0, dist * sin(pitch), dist * cos(pitch))
 	add_child(cam)
+	cam.look_at(target, Vector3.UP)
 
+	# Поле 6x6 как у нашей доски: светлый пол #B4BAC5 в центре, вокруг тёмный фон.
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(12.0, 12.0)
+	plane.size = Vector2(6.0, 6.0)
 	floor_mesh.mesh = plane
 	var floor_mat := StandardMaterial3D.new()
 	floor_mat.albedo_color = Color("#B4BAC5")
@@ -105,9 +111,9 @@ func _show(index: int) -> void:
 		"sparks": _make_sparks(tex)
 		"burst": _make_burst(tex)
 		"sphere": _make_sphere(tex)
-		"smoke": _make_smoke(tex)
-		"dust": _make_dust(tex)
-		"ring": _make_ring(tex)
+		"stars": _make_stars(tex)
+		"vortex": _make_vortex(tex)
+		"flash": _make_flash(tex)
 
 
 func _particles(tex: Texture2D, additive: bool, size: float) -> CPUParticles3D:
@@ -145,85 +151,84 @@ func _quad(size: float) -> QuadMesh:
 
 
 func _make_sparks(tex: Texture2D) -> void:
-	var p := _particles(tex, true, 0.35)
-	p.amount = 64
-	p.lifetime = 0.9
-	p.spread = 70.0
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 5.0
-	p.gravity = Vector3(0.0, -5.0, 0.0)
+	var p := _particles(tex, true, 0.55)
+	p.amount = 56
+	p.lifetime = 1.0
+	p.spread = 180.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 2.0
+	p.gravity = Vector3(0.0, -1.0, 0.0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 1.2
-	p.position = Vector3(0.0, 0.8, 0.0)
+	p.position = Vector3(0.0, 0.9, 0.0)
 	p.color = Color("#00E5FF")
 
 
 func _make_burst(tex: Texture2D) -> void:
-	var p := _particles(tex, true, 1.6)
-	p.amount = 24
-	p.lifetime = 0.8
+	var p := _particles(tex, true, 1.3)
+	p.amount = 10
+	p.lifetime = 0.9
 	p.explosiveness = 1.0
-	p.initial_velocity_min = 0.2
-	p.initial_velocity_max = 1.2
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.6
 	p.gravity = Vector3.ZERO
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.8
+	p.emission_sphere_radius = 0.4
 	p.position = Vector3(0.0, 1.0, 0.0)
 	p.color = Color("#FFAA00")
 
 
 func _make_sphere(tex: Texture2D) -> void:
-	var p := _particles(tex, true, 2.2)
-	p.amount = 32
+	var p := _particles(tex, true, 1.9)
+	p.amount = 14
 	p.lifetime = 1.6
 	p.explosiveness = 0.4
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 1.4
-	p.gravity = Vector3(0.0, -1.2, 0.0)
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.8
+	p.gravity = Vector3(0.0, -0.4, 0.0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 1.2
-	p.position = Vector3(0.0, 1.4, 0.0)
+	p.emission_sphere_radius = 0.8
+	p.position = Vector3(0.0, 1.3, 0.0)
 	p.color = Color("#FF2E43")
 
 
-func _make_smoke(tex: Texture2D) -> void:
-	var p := _particles(tex, false, 1.1)
-	p.amount = 40
-	p.lifetime = 2.4
-	p.explosiveness = 0.3
-	p.initial_velocity_min = 0.4
-	p.initial_velocity_max = 1.2
-	p.gravity = Vector3(0.0, 0.6, 0.0)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 1.4
-	p.position = Vector3(0.0, 1.2, 0.0)
-	p.color = Color(0.75, 0.78, 0.85, 0.7)
-
-
-func _make_dust(tex: Texture2D) -> void:
+func _make_stars(tex: Texture2D) -> void:
 	var p := _particles(tex, true, 0.7)
-	p.amount = 72
+	p.amount = 44
 	p.lifetime = 2.2
-	p.explosiveness = 0.6
-	p.initial_velocity_min = 0.8
-	p.initial_velocity_max = 2.4
-	p.gravity = Vector3(0.0, -0.6, 0.0)
+	p.explosiveness = 0.3
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 1.0
+	p.gravity = Vector3(0.0, 0.1, 0.0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 1.6
+	p.position = Vector3(0.0, 1.2, 0.0)
+	p.color = Color("#FFF3C4")
+
+
+func _make_vortex(tex: Texture2D) -> void:
+	var p := _particles(tex, true, 1.5)
+	p.amount = 10
+	p.lifetime = 2.4
+	p.explosiveness = 0.2
+	p.initial_velocity_min = 0.0
+	p.initial_velocity_max = 0.4
+	p.gravity = Vector3.ZERO
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.0
 	p.position = Vector3(0.0, 1.2, 0.0)
 	p.color = Color("#B36BFF")
 
 
-func _make_ring(tex: Texture2D) -> void:
-	var p := _particles(tex, true, 3.2)
-	p.amount = 16
-	p.lifetime = 1.1
-	p.explosiveness = 0.9
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 2.6
+func _make_flash(tex: Texture2D) -> void:
+	var p := _particles(tex, true, 1.6)
+	p.amount = 8
+	p.lifetime = 0.6
+	p.explosiveness = 1.0
+	p.initial_velocity_min = 0.0
+	p.initial_velocity_max = 0.3
 	p.gravity = Vector3.ZERO
-	p.spread = 0.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.4
-	p.position = Vector3(0.0, 1.0, 0.0)
+	p.emission_sphere_radius = 1.0
+	p.position = Vector3(0.0, 1.1, 0.0)
 	p.color = Color("#00E5FF")

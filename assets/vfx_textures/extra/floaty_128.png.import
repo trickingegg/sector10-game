@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlfb7vtgd57eu"
-path="res://.godot/imported/floaty_64.png-4a2f33baff75ad3bd2f282c07503846d.ctex"
+uid="uid://bu4esrm81rg80"
+path="res://.godot/imported/floaty_128.png-cc29a0465ce37191cb70c4739ca8c984.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx_textures/textra/floaty_64.png"
-dest_files=["res://.godot/imported/floaty_64.png-4a2f33baff75ad3bd2f282c07503846d.ctex"]
+source_file="res://assets/vfx_textures/extra/floaty_128.png"
+dest_files=["res://.godot/imported/floaty_128.png-cc29a0465ce37191cb70c4739ca8c984.ctex"]
 
 [params]
 

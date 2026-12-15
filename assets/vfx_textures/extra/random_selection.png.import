@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://75fh66h58mki"
-path="res://.godot/imported/offset_glow.png-a2a94258facdbb40707cb69edd174727.ctex"
+uid="uid://2mq70q08w8nm"
+path="res://.godot/imported/random_selection.png-da0169932db89b48be38c3b4165e8e95.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx_textures/textra/offset_glow.png"
-dest_files=["res://.godot/imported/offset_glow.png-a2a94258facdbb40707cb69edd174727.ctex"]
+source_file="res://assets/vfx_textures/extra/random_selection.png"
+dest_files=["res://.godot/imported/random_selection.png-da0169932db89b48be38c3b4165e8e95.ctex"]
 
 [params]
 
