@@ -6,11 +6,11 @@ extends Node3D
 ## Запуск: <godot> --path . res://scenes/debug/demo_textures_fx.tscn
 
 const PRESETS: Array[Dictionary] = [
-	{"title": "Искры (spotlight_1, additive)", "tex": "spotlight_1.png", "mode": "sparks"},
-	{"title": "Глоу-вспышка (spotlight_4, additive)", "tex": "spotlight_4.png", "mode": "burst"},
-	{"title": "Сфера огня (effect_2, additive)", "tex": "effect_2.png", "mode": "sphere"},
+	{"title": "Искры (spotlight_1, additive)", "tex": "alpha/spotlight_1.png", "mode": "sparks"},
+	{"title": "Глоу-вспышка (spotlight_4, additive)", "tex": "alpha/spotlight_4.png", "mode": "burst"},
+	{"title": "Сфера огня (effect_2, additive)", "tex": "alpha/effect_2.png", "mode": "sphere"},
 	{"title": "Дым-клубы (floaty_64, alpha)", "tex": "extra/floaty_64.png", "mode": "smoke"},
-	{"title": "Звёздная пыль (effect_4, additive)", "tex": "effect_4.png", "mode": "dust"},
+	{"title": "Звёздная пыль (effect_4, additive)", "tex": "alpha/effect_4.png", "mode": "dust"},
 	{"title": "Кольцо-вспышка (offset_glow, additive)", "tex": "extra/offset_glow.png", "mode": "ring"},
 ]
 
