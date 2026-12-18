@@ -1,0 +1,101 @@
+{
+  "id": "finale",
+  "title": "Пять звёзд",
+  "art_dir": "res://assets/comic/finale/",
+  "pages": [
+    {
+      "title": "Бункер Сектора-10",
+      "layout": "side_by_side",
+      "bgm_hint": "comic_tense_theme",
+      "panels": [
+        {
+          "index": 1,
+          "title": "Директор Марго",
+          "voice_id": "",
+          "sfx_id": "comic_gate",
+          "steps": [
+            {
+              "text": "Вы снесли четыре перегородки, перегрузили два гиростенда и пробили шлюз. И всё это — ради пиццы?",
+              "who": "margo",
+              "speaker": "Марго",
+              "voice_id": "",
+              "sfx_id": "comic_gate"
+            },
+            {
+              "text": "Пепперони. Горячая. Как вы и просили.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Проверим. ...Двадцать девять градусов. Приемлемо.",
+              "who": "margo",
+              "speaker": "Марго",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "title": "На громкой связи",
+          "voice_id": "",
+          "sfx_id": "comic_intercom",
+          "steps": [
+            {
+              "text": "Уровень розыска: пять звёзд в приложении! В хорошем смысле!",
+              "who": "alice",
+              "speaker": "Алиса",
+              "voice_id": "",
+              "sfx_id": "comic_intercom"
+            },
+            {
+              "text": "Я это ещё спишу с его премии... если она у него будет.",
+              "who": "boris",
+              "speaker": "Борис",
+              "voice_id": "",
+              "sfx_id": "comic_intercom"
+            },
+            {
+              "text": "Будет. Чаевые — на карту. И передайте кухне: заказ доставлен вовремя.",
+              "who": "margo",
+              "speaker": "Марго",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Ночь после смены",
+      "layout": "single",
+      "bgm_hint": "comic_chase_theme",
+      "panels": [
+        {
+          "index": 3,
+          "title": "Сотый стрик",
+          "voice_id": "",
+          "sfx_id": "comic_rain",
+          "steps": [
+            {
+              "text": "Девяносто девять из ста. Сотый — есть. Пепперони, спасибо за смену.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "ДЕМО ПРОЙДЕНО. Спасибо, что сыграли! Дальше — третий этаж, секреты и город, который ещё не знает, что его спас курьер.",
+              "who": "narrator",
+              "speaker": "Демо",
+              "voice_id": "",
+              "sfx_id": "comic_rain"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

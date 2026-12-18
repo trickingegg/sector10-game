@@ -262,13 +262,20 @@ func _check_portraits() -> void:
 func _check_effects() -> void:
 	print("-- эффекты: искры, толчок камеры, акцент прицела --")
 
-	# Комикс-лицо «прищурился» для оверлея прицела.
+	# Комикс-лицо «прищурился» для оверлея прицела: PNG любого квадратного
+	# размера, иначе процедурная заглушка AIM_FACE_SIZE×AIM_FACE_SIZE.
 	var face := Portraits.get_aim_face()
-	_check("прицел: комикс-лицо курьера сгенерировано",
-		face != null and face.get_width() == Portraits.AIM_FACE_SIZE
-			and face.get_height() == Portraits.AIM_FACE_SIZE)
 	var aim_png: String = Portraits.ART_DIR + "portrait_courier_aim.png"
-	if ResourceLoader.exists(aim_png):
+	var aim_ready := ResourceLoader.exists(aim_png)
+	var face_ok := face != null and face.get_width() > 0 and face.get_height() > 0
+	if aim_ready:
+		face_ok = face_ok and face.get_width() == face.get_height()
+	else:
+		face_ok = face_ok and face.get_width() == Portraits.AIM_FACE_SIZE \
+			and face.get_height() == Portraits.AIM_FACE_SIZE
+	_check("прицел: комикс-лицо курьера %s" % (
+		"из PNG" if aim_ready else "сгенерировано"), face_ok)
+	if aim_ready:
 		_check("прицел: PNG лица приоритетнее заглушки",
 			Portraits.get_aim_face().resource_path == aim_png)
 
@@ -311,6 +318,19 @@ func _check_effects() -> void:
 		platform.kill_anims()
 		_check("искры: kill_anims() гасит вспышку",
 			flash_mat == null or flash_mat.albedo_color.a < 0.01)
+	# Текстура верхней панели платформы (если PNG лежит в assets/).
+	var top := platform.get_node_or_null("TopPanel") as MeshInstance3D
+	if ResourceLoader.exists(Platform3D.PLATFORM_TEXTURE_PATH):
+		_check("платформа: TopPanel с текстурой создан", top != null)
+		if top != null:
+			var top_mat := top.material_override as StandardMaterial3D
+			_check("платформа: материал панели с альбедо-текстурой",
+				top_mat != null and top_mat.albedo_texture != null)
+		_check("платформа: неоновый крест не дублирует арт",
+			platform.get_node_or_null("CrossX") == null)
+	else:
+		_check("платформа: без PNG остаётся неоновый крест",
+			platform.get_node_or_null("CrossX") != null)
 	platform.queue_free()
 	await get_tree().process_frame
 
@@ -611,11 +631,16 @@ func _check_elevator_flow() -> void:
 		box.is_open() and box.current_key() == "level_06")
 	box.skip()
 
-	# Победа на V без тёплых III–V: лифт с заблокированным секретом.
+	# Победа на V без тёплых III–V: сначала стыковой комикс, затем лифт.
 	main.call("_load_level", LevelRegistry.index_of("level_05"))
 	await get_tree().process_frame
 	main.call("_advance_level")
 	await get_tree().process_frame
+	var story_comic: ComicPlayer = main.get_node("ComicPlayer")
+	_check("лифт после V: сначала идёт стыковой комикс этажа 2",
+		story_comic.is_playing() and story_comic.comic_id() == "floor2")
+	story_comic.skip()
+	await get_tree().create_timer(0.5).timeout
 	_check("лифт после V: оверлей показан", hud.is_elevator_visible())
 	_check("лифт после V: [1.5] закрыта без тёплых III–V",
 		not hud.secret_button_enabled())
@@ -738,7 +763,7 @@ func _check_elevator_flow() -> void:
 ## Комикс перекрывает экран и блокирует ввод — тестовый поток должен его
 ## закрыть так же, как это делает игрок перед первым ходом.
 func _close_comic(main: Node) -> void:
-	var comic: IntroComic = main.get_node_or_null("IntroComic")
+	var comic: ComicPlayer = main.get_node_or_null("ComicPlayer")
 	if comic != null and comic.is_playing():
 		comic.skip()
 		await get_tree().create_timer(0.35).timeout

@@ -39,9 +39,6 @@ const ASSEMBLY_TIME := 0.40
 const ASSEMBLY_DELAY_STEP := 0.03
 const ASSEMBLY_DELAY_MAX := 0.18
 
-## Бит 125 BPM: период 0.48 сек.
-const BEAT_PERIOD := 0.48
-
 ## Импульс камеры в сторону рывка и короткий screen shake.
 const CAMERA_KICK_DISTANCE := 0.30
 const CAMERA_KICK_ROLL := 2.0
@@ -127,10 +124,6 @@ var _shake_strength := CAMERA_SHAKE_DEFAULT
 var _cam_tween: Tween = null
 var _shake_tween: Tween = null
 
-## Фаза бита для мягкой пульсации портала.
-var _beat_time := 0.0
-
-
 func _ready() -> void:
 	_init_materials()
 	_preview_root = Node3D.new()
@@ -149,8 +142,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(arrow):
 			continue
 		arrow.rotate_y(float(arrow.get_meta("spin", 0.0)) * delta)
-	_beat_time += delta
-	_pulse_portal(1.0 - fmod(_beat_time, BEAT_PERIOD) / BEAT_PERIOD)
+	_pulse_portal(RhythmSync.beat_pulse())
 	_animate_heaters(delta)
 	_animate_robo_arms()
 
@@ -982,14 +974,15 @@ func _animate_heaters(delta: float) -> void:
 			continue
 		var core: Node3D = anchor.get_child(0)
 		core.rotate_y(HEATER_SPIN * delta)
-		core.position.y = HEATER_HEIGHT + sin(_beat_time * HEATER_BOB_SPEED) * HEATER_BOB
+		core.position.y = HEATER_HEIGHT \
+			+ sin(RhythmSync.elapsed_seconds() * HEATER_BOB_SPEED) * HEATER_BOB
 
 
-## Манипуляторы покачиваются в такт 125 BPM.
+## Манипуляторы покачиваются в такт общим ритм-часам.
 func _animate_robo_arms() -> void:
 	if _robo_arms.is_empty():
 		return
-	var phase := sin(TAU * fmod(_beat_time, BEAT_PERIOD) / BEAT_PERIOD)
+	var phase := sin(TAU * RhythmSync.beat_phase())
 	for pivot in _robo_arms:
 		if not is_instance_valid(pivot):
 			continue

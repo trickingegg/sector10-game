@@ -9,6 +9,8 @@ extends Node3D
 
 const BODY_SIZE := Vector3(2.0, 0.18, 1.0)
 const COURIER_TEXTURE_PATH := "res://assets/art/courier_chibi.png"
+## Художественная текстура верхней панели платформы (пропорции 2:1).
+const PLATFORM_TEXTURE_PATH := "res://assets/platform.png"
 
 const COLOR_BODY := Color("#2A2F3A")
 const COLOR_BODY_EDGE := Color("#12161D")
@@ -20,8 +22,6 @@ const COIL_OFFSET := 1.06
 const COIL_RADIUS := 0.17
 const COIL_HEIGHT := 0.12
 
-## Бит 125 BPM: период 0.48 сек.
-const BEAT_PERIOD := 0.48
 const COURIER_BASE_Y := 0.52
 const CROSS_BASE_ENERGY := 2.4
 
@@ -35,7 +35,6 @@ var _spark_flash: MeshInstance3D = null
 var _flash_mat: StandardMaterial3D = null
 var _flash_pos := Vector3.ZERO
 var _cross_mat: StandardMaterial3D = null
-var _beat_time := 0.0
 
 
 func _ready() -> void:
@@ -45,13 +44,12 @@ func _ready() -> void:
 	_build_sparks()
 
 
-func _process(delta: float) -> void:
-	_beat_time += delta
-	# Бит 125 BPM: курьер пружинит, неоновое поле платформы мягко пульсирует.
-	var pulse := 1.0 - fmod(_beat_time, BEAT_PERIOD) / BEAT_PERIOD
+func _process(_delta: float) -> void:
+	# Общие ритм-часы: курьер пружинит, неоновое поле платформы пульсирует.
+	var pulse := RhythmSync.beat_pulse()
 	if _courier != null and is_instance_valid(_courier):
 		_courier.position.y = COURIER_BASE_Y + pulse * 0.06
-		_courier.rotation_degrees.z = sin(_beat_time * 6.0) * 2.5
+		_courier.rotation_degrees.z = sin(TAU * RhythmSync.beat_phase()) * 2.5
 	if _cross_mat != null:
 		_cross_mat.emission_energy_multiplier = CROSS_BASE_ENERGY * (1.0 + 0.35 * pulse)
 
@@ -273,6 +271,24 @@ func _build_body() -> void:
 	body.material_override = _solid(COLOR_BODY, 0.55, 0.2)
 	add_child(body)
 
+	# Верхняя панель с артом (если PNG лежит в assets/, подхватывается сам).
+	var top_tex := _platform_texture()
+	if top_tex != null:
+		var top := MeshInstance3D.new()
+		top.name = "TopPanel"
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(BODY_SIZE.x, BODY_SIZE.z)
+		top.mesh = plane
+		top.position = Vector3(0.0, BODY_SIZE.y + 0.002, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = top_tex
+		# Металлик гасит альбедо под слабым ambient сцены — арт темнел бы.
+		mat.metallic = 0.0
+		mat.roughness = 0.75
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		top.material_override = mat
+		add_child(top)
+
 	var rim := MeshInstance3D.new()
 	rim.name = "Rim"
 	var rim_mesh := BoxMesh.new()
@@ -281,6 +297,11 @@ func _build_body() -> void:
 	rim.position = Vector3(0.0, 0.015, 0.0)
 	rim.material_override = _solid(COLOR_BODY_EDGE, 0.9, 0.0)
 	add_child(rim)
+
+	# Арт уже содержит центральный крест-кнопку: неоновые полосы поверх него
+	# не рисуем, иначе они перекрывают рисунок.
+	if top_tex != null:
+		return
 
 	var cross_mat := _neon(COLOR_NEON, CROSS_BASE_ENERGY)
 	_cross_mat = cross_mat
@@ -397,6 +418,14 @@ func _flash_coil() -> void:
 		tween.tween_property(_flash_mat, "albedo_color",
 			Color(COLOR_NEON.r, COLOR_NEON.g, COLOR_NEON.b, 0.0), 0.16)
 	_tweens.append(tween)
+
+
+## Текстура верхней панели: PNG из assets/platform.png, если он есть.
+func _platform_texture() -> Texture2D:
+	if not ResourceLoader.exists(PLATFORM_TEXTURE_PATH):
+		return null
+	var res = load(PLATFORM_TEXTURE_PATH)
+	return res if res is Texture2D else null
 
 
 ## Пользователь может просто положить PNG в assets/art — код подхватит сам.

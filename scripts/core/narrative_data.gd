@@ -8,7 +8,8 @@ extends RefCounted
 
 const NARRATIVE_PATH := "res://data/narrative/narrative.json"
 const BARKS_PATH := "res://data/narrative/barks.json"
-const COMIC_PATH := "res://data/narrative/comic.json"
+const COMICS_DIR := "res://data/comics/"
+const COMIC_PATH := "res://data/comics/intro.json"
 
 ## Цвет по умолчанию для неизвестного говорящего (совпадает с Борисом).
 const DEFAULT_COLOR := Color("#FFAA00")

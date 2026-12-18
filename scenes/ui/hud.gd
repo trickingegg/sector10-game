@@ -18,8 +18,6 @@ const CURATORS := {
 }
 const DEFAULT_CONTROLS := "[WASD/D-pad/стик] Рывок • [Shift/ПКМ/L1/L2] Прицел • [Z/B] Откат • [R/Y] Заново • [C/R1] Камера • [L/Select] Связь • [M] Звук"
 
-## Бит 125 BPM: период 0.48 сек — портрет куратора подёргивается в ритм.
-const BEAT_PERIOD := 0.48
 const PORTRAIT_SIZE := 88
 
 ## Режим реального времени (секретное Межэтажье 1.5): температура с десятыми,
@@ -94,7 +92,6 @@ var _portrait_rect: TextureRect = null
 var _portrait_style: StyleBoxFlat = null
 var _mute_label: Label = null
 var _stars_label: Label = null
-var _beat_time := 0.0
 
 var _aim_root: Control = null
 var _aim_panel: PanelContainer = null
@@ -120,13 +117,12 @@ func _ready() -> void:
 	_set_focus_mode(_elevator_overlay.find_child("Floor2Button", true, false), Control.FOCUS_ALL)
 
 
-func _process(delta: float) -> void:
-	_beat_time += delta
+func _process(_delta: float) -> void:
 	if _elevator_overlay != null and _elevator_overlay.visible and _elevator_unlocked:
 		_pulse_secret_button()
 	if _portrait_panel == null:
 		return
-	var pulse := 1.0 - fmod(_beat_time, BEAT_PERIOD) / BEAT_PERIOD
+	var pulse := RhythmSync.beat_pulse()
 	var size := _portrait_panel.size
 	if size.x > 1.0:
 		_portrait_panel.pivot_offset = size * 0.5
@@ -537,11 +533,12 @@ func hide_defeat() -> void:
 func show_complete(stars: int, warm_deliveries: int, total_levels: int,
 		golden_pass: bool = false, moves: int = 0, restarts: int = 0,
 		undos: int = 0) -> void:
-	_complete_title.text = "ПРОТОТИП ПРОЙДЕН!\nЭтажи 1–2: Секторы I–X"
+	_complete_title.text = "ДЕМО ПРОЙДЕНО!\nЭтажи 1–2: Секторы I–X"
 	var text := "Тёплых доставок: %d из %d\nЗолотой пропуск 1.5: %s\nЗвёзды: %d" % [
 		warm_deliveries, total_levels, "ПОЛУЧЕН" if golden_pass else "НЕ ПОЛУЧЕН", stars,
 	]
 	text += "\nХодов: %d · Рестартов: %d · Откатов: %d" % [moves, restarts, undos]
+	text += "\nСпасибо, что сыграли! Расскажите, что понравилось и что стоит поправить."
 	_complete_stats.text = text
 	_complete_overlay.visible = true
 
@@ -715,7 +712,7 @@ func _is_joy_button(event: InputEvent, button: int) -> bool:
 func _pulse_secret_button() -> void:
 	if _elevator_secret_button == null:
 		return
-	var wave := 0.5 + 0.5 * sin(TAU * fmod(_beat_time, BEAT_PERIOD * 2.0) / (BEAT_PERIOD * 2.0))
+	var wave := RhythmSync.beat_wave(2.0)
 	_elevator_secret_button.modulate = Color(1.0, 1.0, 1.0).lerp(COLOR_WARM, 0.25 * wave)
 
 

@@ -74,7 +74,7 @@ func _check_main_flow_and_counters() -> void:
 	_check("main: skip закрывает стартовый диалог", not box.is_open())
 
 	# Комикс непрозрачен и блокирует игру: ход под ним не проходит.
-	var comic: IntroComic = main.get_node("IntroComic")
+	var comic: ComicPlayer = main.get_node("ComicPlayer")
 	_check("main: после ИГРАТЬ идёт интро-комикс", comic.is_playing())
 	var state_under_comic := sim.get_state_key()
 	main.call("_unhandled_input", _action_event("move_right"))

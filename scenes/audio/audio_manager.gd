@@ -23,6 +23,7 @@ const MUSIC_VOLUME_DB := -11.0
 const SFX_VOLUME_DB := -5.0
 const SAMPLE_RATE := 22050
 const SFX_POOL := 6
+const RHYTHM_SYNC_INTERVAL := 2.0
 
 var _music_player: AudioStreamPlayer = null
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -37,12 +38,22 @@ var _muted := false
 ## итоговый cutoff каждый раз вычисляется в _apply_filters().
 var _aim_active := false
 var _intercom_active := false
+var _sync_elapsed := 0.0
 
 
 func _ready() -> void:
 	_ensure_buses()
 	_setup_music()
 	_setup_sfx()
+
+
+## Подстраивает общий ритм-клок к реальной позиции трека: медленно, раз в 2 сек,
+## чтобы фаза визуала не уплывала от музыки на длинных сессиях.
+func _process(delta: float) -> void:
+	_sync_elapsed += delta
+	if _sync_elapsed >= RHYTHM_SYNC_INTERVAL:
+		_sync_elapsed = 0.0
+		sync_rhythm_to_music()
 
 
 ## Аккуратное отключение: глушим твин фильтра, останавливаем плееры и снимаем
@@ -69,18 +80,101 @@ func start_music() -> void:
 		return
 	if not _music_player.playing:
 		_music_player.play()
+		RhythmSync.reset_clock()
 
 
-func play_sfx(id: String) -> void:
+## Переопределение BPM / корня / гаммы под новый трек или секцию.
+## Пример: apply_rhythm_config({"bpm": 128.0, "root_semitone": 2,
+## "scale_semitones": [0, 2, 3, 5, 7, 8, 10]}).
+func apply_rhythm_config(cfg: Dictionary) -> void:
+	RhythmSync.set_config(cfg)
+
+
+func apply_rhythm_preset(preset_name: String) -> bool:
+	return RhythmSync.use_preset(preset_name)
+
+
+func rhythm_config() -> Dictionary:
+	return RhythmSync.config()
+
+
+func bpm() -> float:
+	return RhythmSync.bpm()
+
+
+func beat_phase() -> float:
+	return RhythmSync.beat_phase()
+
+
+func beat_index() -> int:
+	return RhythmSync.beat_index()
+
+
+func eighth_index() -> int:
+	return RhythmSync.eighth_index()
+
+
+func beat_pulse() -> float:
+	return RhythmSync.beat_pulse()
+
+
+func play_sfx(id: String, pitch: float = 1.0) -> void:
 	if _sfx_players.is_empty():
 		return
 	var stream := _sfx_stream(id)
 	if stream == null:
 		return
+	_play_stream(stream, pitch, SFX_VOLUME_DB)
+
+
+## Звук игрового события с музыкальной привязкой: pitch_scale подбирается по
+## гамме трека для event_id, а если событие попало близко к доле/восьмой —
+## сверху добавляется тихий гармонический «подхват в долю». Основной звук
+## стартует сразу, без задержки ввода.
+func play_rhythm_sfx(event_id: String, variant: int = 0) -> void:
+	if _sfx_players.is_empty():
+		return
+	var stream := _sfx_stream(event_id)
+	if stream == null:
+		return
+	_play_stream(stream, RhythmSync.pitch_for_event(event_id, variant), SFX_VOLUME_DB)
+	if RhythmSync.in_pocket():
+		var accent_stream := _sfx_stream("pocket_accent")
+		if accent_stream != null:
+			var accent_pitch := RhythmSync.pitch_for_event("magnet", variant + 1)
+			_play_stream(accent_stream, accent_pitch, SFX_VOLUME_DB - 8.0)
+
+
+func _play_stream(stream: AudioStream, pitch: float, volume_db: float) -> void:
 	var player := _sfx_players[_sfx_next]
 	_sfx_next = (_sfx_next + 1) % _sfx_players.size()
 	player.stream = stream
+	player.pitch_scale = maxf(pitch, 0.01)
+	player.volume_db = volume_db
 	player.play()
+
+
+## Текущая позиция фонового трека в секундах (0, если музыка ещё не играет).
+func music_position() -> float:
+	if _music_player == null or not _music_player.playing:
+		return 0.0
+	return _music_player.get_playback_position()
+
+
+## Фаза доли 0.0..1.0 от реальной позиции проигрывания трека.
+func music_beat_phase() -> float:
+	return RhythmSync.phase_from_position(music_position())
+
+
+## Подтянуть общий ритм-клок к позиции реального трека (после старта/перемотки).
+## На dummy-драйвере (headless) позиция всегда 0 — клок тогда остаётся на тиках.
+func sync_rhythm_to_music() -> void:
+	if _music_player == null or not _music_player.playing:
+		return
+	var pos := _music_player.get_playback_position()
+	if pos <= 0.05:
+		return
+	RhythmSync.sync_clock_to_position(pos)
 
 
 ## DJ-фильтр: при прицеливании Music уводится в 700 Hz за 0.08 сек,
@@ -159,7 +253,7 @@ func music_stream() -> AudioStream:
 
 
 func beat_period() -> float:
-	return BEAT_PERIOD
+	return RhythmSync.beat_period()
 
 
 # ------------------------------------------------------------------- шины
@@ -276,7 +370,64 @@ func _build_sfx(id: String) -> AudioStream:
 			return _sfx_defeat()
 		"heater":
 			return _sfx_heater()
+		"pocket_accent":
+			return _sfx_pocket_accent()
+	if COMIC_SFX.has(id):
+		var spec: Array = COMIC_SFX[id]
+		return _sfx_comic_tone(float(spec[0]), float(spec[1]), float(spec[2]))
 	return null
+
+
+## Хуки комиксов из data/comics/*.json: id -> [базовая частота, длительность, громкость].
+## Короткие процедурные акценты, пока художник не положит готовые файлы в
+## assets/audio/sfx/ — внешний файл имеет приоритет (см. _load_external_sfx).
+const COMIC_SFX := {
+	"comic_rain": [140.0, 0.5, 0.18],
+	"comic_thought": [523.0, 0.2, 0.22],
+	"comic_shop": [392.0, 0.45, 0.28],
+	"comic_voice": [330.0, 0.35, 0.30],
+	"comic_gate": [110.0, 0.6, 0.34],
+	"comic_dock": [196.0, 0.4, 0.24],
+	"comic_alarm": [880.0, 0.5, 0.30],
+	"comic_platform": [262.0, 0.35, 0.24],
+	"comic_spark": [1046.0, 0.2, 0.26],
+	"comic_speaker": [440.0, 0.45, 0.32],
+	"comic_intercom": [587.0, 0.35, 0.26],
+	"comic_intro_theme": [392.0, 0.8, 0.30],
+	"comic_tense_theme": [294.0, 0.8, 0.30],
+	"comic_action_theme": [440.0, 0.8, 0.32],
+	"comic_chase_theme": [494.0, 0.8, 0.32],
+}
+
+
+## Низкоуровневый акцент комикса: треугольная волна с мягким затуханием.
+func _sfx_comic_tone(freq: float, dur: float, amp: float) -> AudioStreamWAV:
+	var n := maxi(1, int(SAMPLE_RATE * dur))
+	var buf := _buffer(n)
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var k := t / dur
+		var env := sin(PI * clampf(k, 0.0, 1.0)) * (1.0 - k * 0.5)
+		var phase := fposmod(t * freq, 1.0)
+		var tri := 1.0 - 4.0 * absf(phase - 0.5)
+		buf[i] = tri * env * amp
+	return _make_wav(buf)
+
+
+## Короткий гармонический акцент «подхват в долю»: тихий синус-блип,
+## который накладывается поверх основного звука события, не задерживая его.
+func _sfx_pocket_accent() -> AudioStreamWAV:
+	var dur := 0.11
+	var n := int(SAMPLE_RATE * dur)
+	var buf := _buffer(n)
+	for i in range(n):
+		var t := float(i) / float(SAMPLE_RATE)
+		var k := t / dur
+		var env := sin(PI * clampf(k, 0.0, 1.0)) * (1.0 - k * 0.4)
+		var a := sin(TAU * 523.25 * t) * 0.5
+		var b := sin(TAU * 1046.5 * t) * 0.18
+		buf[i] = (a + b) * env
+	return _make_wav(buf)
 
 
 func _sfx_magnet() -> AudioStreamWAV:

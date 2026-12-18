@@ -230,9 +230,9 @@ tools\import-assets.cmd                                         # то же, д�
 2. `--script res://tests/run_level_checks.gd` → exit 0, все 11 уровней `OK`.
 3. `--headless ... res://scenes/debug/test_solver.tscn` → exit 0, «все проверки пройдены».
 4. `--headless ... res://scenes/debug/test_stage2.tscn` → exit 0, 222 проверки.
-5. `--headless ... res://scenes/debug/test_stage3.tscn` → exit 0, 171 проверка.
+5. `--headless ... res://scenes/debug/test_stage3.tscn` → exit 0, 173 проверки.
 6. `--headless ... res://scenes/debug/test_stage4.tscn` → exit 0, 42 проверки.
-7. `--headless ... res://scenes/debug/test_narrative.tscn` → exit 0, 100 проверок.
+7. `--headless ... res://scenes/debug/test_narrative.tscn` → exit 0, 125 проверок.
 8. `--headless --quit-after 180 res://scenes/main/main.tscn` → без `ERROR`/`SCRIPT ERROR`.
 9. `--path . res://scenes/main/main.tscn --quit-after 120` (с окном) → вообще без `WARNING`.
 10. Для новых эффектов и вёрстки — пиксельная проверка скриншотов

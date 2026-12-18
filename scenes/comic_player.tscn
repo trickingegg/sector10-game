@@ -1,8 +1,8 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scenes/intro_comic.gd" id="1_comic"]
+[ext_resource type="Script" path="res://scenes/comic_player.gd" id="1_comic"]
 
-[node name="IntroComic" type="CanvasLayer"]
+[node name="ComicPlayer" type="CanvasLayer"]
 layer = 30
 script = ExtResource("1_comic")
 

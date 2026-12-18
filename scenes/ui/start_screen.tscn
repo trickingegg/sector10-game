@@ -71,7 +71,7 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.847059, 0.890196, 0.94902, 1)
 theme_override_font_sizes/font_size = 24
-text = "Прототип (Этажи 1–2: Секторы I–X)"
+text = "Демо (Этажи 1–2: Секторы I–X)"
 horizontal_alignment = 1
 
 [node name="PlayButton" type="Button" parent="Root/Card/Box"]

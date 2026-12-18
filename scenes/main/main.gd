@@ -39,7 +39,7 @@ const REASON_LASER := "Разрезан лазером"
 @onready var _narration: NarrationBox = $NarrationBox
 @onready var _toast: CornerToast = $CornerToast
 @onready var _bark_toast: CornerToast = $BarkToast
-@onready var _comic: IntroComic = $IntroComic
+@onready var _comic: ComicPlayer = $ComicPlayer
 
 var _sim: GridSimulator = null
 var _level_index := 0
@@ -53,6 +53,11 @@ var _preview_dir: Vector2i = Vector2i.ZERO
 ## повторная победа после Z не накручивает счётчик.
 var _level_stars: Dictionary = {}
 var _final_shown := false
+## Стыковые комиксы показываются один раз за сессию.
+var _floor2_shown := false
+var _finale_shown := false
+## Что сделать после закрытия текущего комикса (переход по сюжету).
+var _after_comic: Callable = Callable()
 ## id уровня -> true, если доставка закончилась тёплой (>= 25°C).
 var _warm_levels: Dictionary = {}
 ## Золотой пропуск 1.5 выдаётся за прохождение секретного Межэтажья.
@@ -92,6 +97,8 @@ func _ready() -> void:
 	_start.started.connect(_on_start_pressed)
 	_start.camera_toggled.connect(_on_start_camera_toggled)
 	_comic.finished.connect(_on_comic_finished)
+	_comic.page_started.connect(_on_comic_page_started)
+	_comic.step_started.connect(_on_comic_step_started)
 	_narration.narration_opened.connect(_on_narration_opened)
 	_narration.narration_closed.connect(_on_narration_closed)
 	_barks = NarrativeData.load_json(NarrativeData.BARKS_PATH)
@@ -125,10 +132,28 @@ func _on_narration_closed(_mode: String, _level_id: String) -> void:
 	_audio.set_intercom_filter(false)
 
 
-## Комикс закончился (досмотрен или пропущен). Диалог level_01 уже открыт
-## под ним — игроку нужно только вернуть управление, поэтому здесь пусто.
+## Звуковые хуки комикса: смена страницы даёт тему, шаг — SFX.
+func _on_comic_page_started(_page: int, bgm_hint: String) -> void:
+	if bgm_hint.is_empty() or _audio == null:
+		return
+	_audio.play_sfx(bgm_hint)
+
+
+func _on_comic_step_started(_page: int, _panel: int, _step: int,
+		data: Dictionary) -> void:
+	var sfx_id := str(data.get("sfx_id", ""))
+	if sfx_id.is_empty() or _audio == null:
+		return
+	_audio.play_sfx(sfx_id)
+
+
+## Комикс закончился (досмотрен или пропущен). Если после него запланирован
+## переход (лифт/финал) — выполняем; для интро под ним уже открыт диалог.
 func _on_comic_finished(_skipped: bool) -> void:
-	pass
+	if _after_comic.is_valid():
+		var callback := _after_comic
+		_after_comic = Callable()
+		callback.call()
 
 
 ## Реактивный радиобарк: одна реплика из barks.json, без паузы.
@@ -447,7 +472,7 @@ func _do_move(dir: Vector2i) -> void:
 		# Упёрлись в стену вплотную: без хода, но с ударом.
 		_platform.shake(0.1)
 		_board.screen_shake(0.05)
-		_audio.play_sfx("bump")
+		_audio.play_rhythm_sfx("bump", _session_moves)
 		return
 
 	_session_moves += 1
@@ -455,7 +480,7 @@ func _do_move(dir: Vector2i) -> void:
 	_busy_elapsed = 0.0
 	_clear_preview()
 	_apply_aim_filter(false)
-	_audio.play_sfx("magnet")
+	_audio.play_rhythm_sfx("magnet", _session_moves)
 	_platform.highlight_coil(dir)
 	_platform.spark(dir)
 	_board.kick_camera(dir)
@@ -464,18 +489,18 @@ func _do_move(dir: Vector2i) -> void:
 	_sync_temp()
 	if not res.collected_heaters.is_empty():
 		_board.apply_collected_heaters(res.collected_heaters)
-		_audio.play_sfx("heater")
+		_audio.play_rhythm_sfx("heater", _session_moves)
 		_bark("heater")
 	if not res.destroyed_fragile.is_empty():
 		_board.apply_destroyed(res.destroyed_fragile)
 		_board.screen_shake(0.12)
-		_audio.play_sfx("crack")
+		_audio.play_rhythm_sfx("crack", _session_moves)
 		_bark("drywall")
 	elif res.rotated:
 		_board.flash_rotator(res.rotator_pivot)
-		_audio.play_sfx("rotator")
+		_audio.play_rhythm_sfx("rotator", _session_moves)
 	elif res.rotation_jammed:
-		_audio.play_sfx("jam")
+		_audio.play_rhythm_sfx("jam", _session_moves)
 		_bark("jam")
 	_platform.play_move(res, MOVE_ANIM, _on_move_finished.bind(res))
 
@@ -497,7 +522,7 @@ func _on_move_finished(res: GridSimulator.MoveResult) -> void:
 	# Глухой удар о стену в конце разгона — платформа всегда встаёт «до упора».
 	if res.outcome == GridSimulator.MoveOutcome.MOVED and res.steps_moved > 0 \
 			and not res.rotated and res.destroyed_fragile.is_empty():
-		_audio.play_sfx("bump")
+		_audio.play_rhythm_sfx("bump", _session_moves)
 	match res.outcome:
 		GridSimulator.MoveOutcome.VICTORY:
 			_on_victory(res)
@@ -515,7 +540,7 @@ func _on_defeat(reason: String) -> void:
 	_hud.show_defeat(reason)
 	_platform.shake(0.14)
 	_board.screen_shake(0.10)
-	_audio.play_sfx("defeat")
+	_audio.play_rhythm_sfx("defeat", _session_moves)
 	_apply_aim_filter(false)
 
 
@@ -540,7 +565,7 @@ func _on_victory(res: GridSimulator.MoveResult) -> void:
 	var exit_dir := _portal_exit_dir()
 	_platform.highlight_coil(exit_dir)
 	# Звук термо-шлюза: переход в новую комнату сбрасывает температуру на 60°C.
-	_audio.play_sfx("gate")
+	_audio.play_rhythm_sfx("gate", _session_moves)
 	# Вылет в портал, затем следующая комната с температурой 60°C.
 	_platform.play_portal_exit(exit_dir, _advance_level)
 
@@ -550,6 +575,11 @@ func _on_victory(res: GridSimulator.MoveResult) -> void:
 func _advance_level() -> void:
 	var id := _sim.level_id if _sim != null else ""
 	if id == ELEVATOR_AFTER:
+		# После уровня V — стыковой комикс перед лифтом (один раз за сессию).
+		if not _floor2_shown:
+			_floor2_shown = true
+			_play_story_comic("floor2", _show_elevator)
+			return
 		_show_elevator()
 		return
 	if id == SECRET_ID:
@@ -557,6 +587,11 @@ func _advance_level() -> void:
 		_show_elevator()
 		return
 	if id == FINAL_ID:
+		# После уровня X — финальный комикс перед экраном «Демо пройдено».
+		if not _finale_shown:
+			_finale_shown = true
+			_play_story_comic("finale", _show_final)
+			return
 		_show_final()
 		return
 	var next_id := LevelRegistry.next_main_id(id)
@@ -565,6 +600,19 @@ func _advance_level() -> void:
 		_show_final()
 		return
 	_load_level(index)
+
+
+## Запустить сюжетный комикс поверх игры; после закрытия — вызвать next.
+func _play_story_comic(comic_id: String, next: Callable) -> void:
+	_dialogue.close()
+	_narration.close()
+	_toast.hide_now()
+	_bark_toast.hide_now()
+	_busy = false
+	_busy_elapsed = 0.0
+	_hud.hide_defeat()
+	_after_comic = next
+	_comic.play(comic_id)
 
 
 func _show_elevator() -> void:
@@ -610,7 +658,7 @@ func _on_start_pressed(iso: bool) -> void:
 	# Интро-комикс идёт при каждом нажатии «ИГРАТЬ» и полностью перекрывает
 	# экран. Диалог level_01 открывается синхронно под ним: после 8-го кадра
 	# или Esc игрок сразу видит открытую панель Алисы.
-	_comic.play()
+	_comic.play("intro")
 	_maybe_show_auto_dialogue(_level_index)
 	# Снимаем стартовый экран уже после старта, чтобы Enter/A, нажатые на нём,
 	# не прошли в игру как ход.
@@ -685,6 +733,9 @@ func _restart_session() -> void:
 	_shown_dialogues.clear()
 	_golden_pass = false
 	_final_shown = false
+	_floor2_shown = false
+	_finale_shown = false
+	_after_comic = Callable()
 	_room_restarts = 0
 	_hud.hide_elevator()
 	# Без анимации сборки: рестарт должен отвечать мгновенно.

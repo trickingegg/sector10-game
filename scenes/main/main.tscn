@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/board/board_3d.tscn" id="2_board"]
@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/start_screen.tscn" id="7_start"]
 [ext_resource type="PackedScene" path="res://scenes/ui/narration_box.tscn" id="8_narration"]
 [ext_resource type="PackedScene" path="res://scenes/ui/corner_toast.tscn" id="9_toast"]
-[ext_resource type="PackedScene" path="res://scenes/intro_comic.tscn" id="10_comic"]
+[ext_resource type="PackedScene" path="res://scenes/comic_player.tscn" id="10_comic"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -34,4 +34,4 @@ placement = "bark"
 
 [node name="CornerToast" parent="." instance=ExtResource("9_toast")]
 
-[node name="IntroComic" parent="." instance=ExtResource("10_comic")]
+[node name="ComicPlayer" parent="." instance=ExtResource("10_comic")]

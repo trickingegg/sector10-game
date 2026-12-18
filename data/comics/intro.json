@@ -1,0 +1,246 @@
+{
+  "id": "intro",
+  "title": "Последний заказ",
+  "art_dir": "res://assets/comic/intro/",
+  "pages": [
+    {
+      "title": "Последний заказ",
+      "layout": "side_by_side",
+      "bgm_hint": "comic_intro_theme",
+      "panels": [
+        {
+          "index": 1,
+          "title": "Смартфон на руле",
+          "voice_id": "",
+          "sfx_id": "comic_rain",
+          "steps": [
+            {
+              "text": "Дождь хлестал по визору, как просроченные дедлайны…",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дождь хлестал по визору, как просроченные дедлайны… Ладно, просто моросило.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дождь хлестал по визору, как просроченные дедлайны… Ладно, просто моросило. Но до премии оставался один заказ.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дождь хлестал по визору, как просроченные дедлайны… Ладно, просто моросило. Но до премии оставался один заказ. Один.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дождь хлестал по визору, как просроченные дедлайны… Ладно, просто моросило. Но до премии оставался один заказ. Один. Последний.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "title": "Пиццерия",
+          "voice_id": "",
+          "sfx_id": "comic_shop",
+          "steps": [
+            {
+              "text": "В «Горизонт»?",
+              "who": "chef",
+              "speaker": "Повар",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "В «Горизонт»? Там же полчаса назад свет по всему кварталу моргнул…",
+              "who": "chef",
+              "speaker": "Повар",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Хоть каскадный резонанс.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Хоть каскадный резонанс. Стрик сам себя не закроет.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Запретный сектор",
+      "layout": "two_split",
+      "bgm_hint": "comic_tense_theme",
+      "panels": [
+        {
+          "index": 3,
+          "title": "Главные ворота НИИ «Горизонт»",
+          "voice_id": "",
+          "sfx_id": "comic_gate",
+          "steps": [
+            {
+              "text": "«Код домофона не работает».",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "«Код домофона не работает». Очень скромная формулировка для стальной гермодвери толщиной в полметра.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "title": "Погрузочный док №4",
+          "voice_id": "",
+          "sfx_id": "comic_dock",
+          "steps": [
+            {
+              "text": "Если клиент не отменил заказ — значит, есть чёрный ход.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Если клиент не отменил заказ — значит, есть чёрный ход. Правило курьера №1.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Добро пожаловать на борт",
+      "layout": "max_payne_mix",
+      "bgm_hint": "comic_action_theme",
+      "panels": [
+        {
+          "index": 5,
+          "title": "Ловушка на складе",
+          "voice_id": "",
+          "sfx_id": "comic_alarm",
+          "steps": [
+            {
+              "text": "Дверь сзади заблокировалась.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дверь сзади заблокировалась. Пол решил стать смертельно опасным.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Дверь сзади заблокировалась. Пол решил стать смертельно опасным. Классическая пятница.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "title": "Прототип МП-21",
+          "voice_id": "",
+          "sfx_id": "comic_platform",
+          "steps": [
+            {
+              "text": "Идти пешком — минус ботинки и минус жизнь.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Идти пешком — минус ботинки и минус жизнь. А эта штука хотя бы держится над полом.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Старт",
+      "layout": "two_stacked",
+      "bgm_hint": "comic_chase_theme",
+      "panels": [
+        {
+          "index": 7,
+          "title": "Старт",
+          "voice_id": "",
+          "sfx_id": "comic_spark",
+          "steps": [
+            {
+              "text": "*ПШШШ* — «ЭЙ! СТОЯТЬ!»",
+              "who": "speaker",
+              "speaker": "Динамик на стене",
+              "voice_id": "",
+              "sfx_id": "comic_speaker"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "title": "Выход на связь",
+          "voice_id": "",
+          "sfx_id": "comic_intercom",
+          "steps": [
+            {
+              "text": "Тридцать минут, пока не остыла.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            },
+            {
+              "text": "Тридцать минут, пока не остыла. Поехали.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_thought"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

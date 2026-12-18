@@ -4,7 +4,7 @@ extends Node
 ## тосты/барки и интеграция с main. Старые тесты (stage2–stage4) не правим.
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
-const COMIC_SCENE := "res://scenes/intro_comic.tscn"
+const COMIC_SCENE := "res://scenes/comic_player.tscn"
 const NARRATION_SCENE := "res://scenes/ui/narration_box.tscn"
 
 var _checks := 0
@@ -88,11 +88,11 @@ func _check_barks_data() -> void:
 
 
 func _check_comic_data() -> void:
-	print("-- comic.json --")
+	print("-- data/comics/intro.json --")
 	var db := NarrativeData.load_json(NarrativeData.COMIC_PATH)
 	var raw_pages = db.get("pages", [])
 	var pages: Array = raw_pages if typeof(raw_pages) == TYPE_ARRAY else []
-	_check("comic.json: 4 страницы по 2 кадра", pages.size() == 4)
+	_check("intro.json: 4 страницы по 2 кадра", pages.size() == 4)
 	var indices: Array[int] = []
 	var texts_ok := true
 	var plaques_total := 0
@@ -108,31 +108,31 @@ func _check_comic_data() -> void:
 		for raw_panel in raw_panels:
 			var panel: Dictionary = raw_panel
 			indices.append(int(panel.get("index", 0)))
-			if str(panel.get("title", "")).is_empty() \
-					or str(panel.get("description", "")).is_empty():
+			if str(panel.get("title", "")).is_empty():
 				texts_ok = false
-			# Хуки под музыку/озвучку: ключи обязаны существовать (значение — "").
+			# Хуки под музыку/озвучку: ключи обязаны существовать.
 			if not panel.has("voice_id") or not panel.has("sfx_id"):
 				hooks_ok = false
-			var raw_plaques = panel.get("plaques", [])
-			if typeof(raw_plaques) != TYPE_ARRAY:
+			var raw_steps = panel.get("steps", [])
+			if typeof(raw_steps) != TYPE_ARRAY or (raw_steps as Array).is_empty():
+				texts_ok = false
 				continue
-			for raw_plaque in raw_plaques:
-				var plaque: Dictionary = raw_plaque
+			for raw_step in raw_steps:
+				var step: Dictionary = raw_step
 				plaques_total += 1
-				if str(plaque.get("text", "")).is_empty() \
-						or str(plaque.get("speaker", "")).is_empty():
+				if str(step.get("text", "")).is_empty() \
+						or str(step.get("speaker", "")).is_empty():
 					texts_ok = false
-				if not plaque.has("voice_id") or not plaque.has("sfx_id"):
+				if not step.has("voice_id") or not step.has("sfx_id"):
 					hooks_ok = false
 	var ordered := indices.size() == 8
 	for i in range(indices.size()):
 		if indices[i] != i + 1:
 			ordered = false
-	_check("comic.json: 8 кадров с индексами 1..8", ordered)
-	_check("comic.json: у страниц и кадров есть заголовки и текст", texts_ok)
-	_check("comic.json: щитков не меньше 8", plaques_total >= 8)
-	_check("comic.json: у кадров и щитков есть хуки voice_id/sfx_id", hooks_ok)
+	_check("intro.json: 8 кадров с индексами 1..8", ordered)
+	_check("intro.json: у страниц и кадров есть заголовки и текст", texts_ok)
+	_check("intro.json: шагов-реплик не меньше 8", plaques_total >= 8)
+	_check("intro.json: у кадров и шагов есть хуки voice_id/sfx_id", hooks_ok)
 
 
 func _check_proto_dialogues() -> void:
@@ -203,22 +203,22 @@ func _check_dialogue_layout() -> void:
 	await get_tree().process_frame
 
 
-# ------------------------------------------------------------- IntroComic
+# -------------------------------------------------------------- ComicPlayer
 
 func _check_comic_direct() -> void:
-	print("-- IntroComic --")
+	print("-- ComicPlayer --")
 	var packed := load(COMIC_SCENE) as PackedScene
-	_check("intro_comic.tscn загружена", packed != null)
+	_check("comic_player.tscn загружена", packed != null)
 	if packed == null:
 		return
-	var comic: IntroComic = packed.instantiate()
+	var comic: ComicPlayer = packed.instantiate()
 	add_child(comic)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check("комикс: 8 кадров на 4 страницах",
 		comic.panel_count() == 8 and comic.page_count() == 4)
 	_check("комикс: до play() не играет", not comic.is_playing())
-	_check("комикс: шагов текста больше, чем кадров",
+	_check("комикс: шагов больше, чем кадров (база + слои)",
 		comic.step_count() > comic.panel_count())
 
 	var flags: Array = []
@@ -228,35 +228,35 @@ func _check_comic_direct() -> void:
 		func(page: int, panel: int, step: int, data: Dictionary) -> void:
 			step_events.append([page, panel, step, data]))
 
-	# Текст рисует художник: шаги — это картинки кадра, а не подписи.
+	# Кадр: шаг 0 — базовая картинка без текста, дальше слои с репликами.
 	var panel0 := comic.panel_steps(0, 0)
-	_check("комикс: кадр 1 раскрывается в несколько шагов", panel0.size() >= 2)
-	var no_description := true
+	_check("комикс: кадр 1 — база и хотя бы два слоя", panel0.size() >= 3)
+	var base_step: Dictionary = panel0[0]
+	_check("комикс: шаг 0 — базовая картинка без текста",
+		str(base_step.get("text", "")).is_empty()
+			and not str(base_step.get("image", "")).is_empty())
+	var no_ui_bubbles := true
 	for raw_step in panel0:
 		var step: Dictionary = raw_step
 		if str(step.get("kind", "")) == "description":
-			no_description = false
-	_check("комикс: описание сцены не выводится шагом", no_description)
-	var steps_ok := true
-	for raw_step in panel0:
-		var step: Dictionary = raw_step
-		if str(step.get("text", "")).is_empty():
-			steps_ok = false
-	_check("комикс: у каждого шага есть текст реплики", steps_ok)
+			no_ui_bubbles = false
+	_check("комикс: описание сцены не выводится шагом", no_ui_bubbles)
 
-	# Текст накапливается: каждый следующий шаг длиннее и начинается с прежнего.
+	# Текст накапливается по слоям: каждый следующий длиннее и начинается с прежнего.
 	var grows := true
 	var previous := ""
-	for raw_step in panel0:
-		var step: Dictionary = raw_step
+	for i in range(1, panel0.size()):
+		var step: Dictionary = panel0[i]
 		var text := str(step.get("text", ""))
+		if text.is_empty():
+			grows = false
 		if not previous.is_empty() and not text.begins_with(previous):
 			grows = false
 		previous = text
-	_check("комикс: текст реплики дописывается, а не заменяется", grows)
-	# Реплика-цитата «…«ЭЙ! СТОЯТЬ!»…» остаётся одним шагом.
+	_check("комикс: текст реплики дописывается слой за слоем", grows)
+	# Реплика-цитата «…«ЭЙ! СТОЯТЬ!»…» остаётся одним слоем над базой.
 	var panel6 := comic.panel_steps(3, 0)
-	_check("комикс: кадр 7 — один шаг с цитатой", panel6.size() == 1)
+	_check("комикс: кадр 7 — база и один слой с цитатой", panel6.size() == 2)
 	var hooks_ok := true
 	for raw_step in panel0:
 		var step: Dictionary = raw_step
@@ -266,6 +266,15 @@ func _check_comic_direct() -> void:
 	_check("комикс: шаг несёт voice_id, sfx_id и bgm_hint", hooks_ok)
 	_check("комикс: у страницы есть раскладка из пресета",
 		comic.page_layout(0) == "side_by_side" and comic.page_layout(2) == "max_payne_mix")
+
+	# Первые семь кадров имеют арт-файлы, а не заглушку (8-й пока заглушка).
+	var art_ready := true
+	for raw_step in panel0:
+		var step: Dictionary = raw_step
+		var img := str(step.get("image", ""))
+		if img.is_empty() or not ResourceLoader.exists(img):
+			art_ready = false
+	_check("комикс: картинки-слои кадра 1 найдены в папке арта", art_ready)
 
 	comic.play()
 	_check("комикс: play() запускает с первого кадра",
@@ -333,17 +342,19 @@ func _check_comic_direct() -> void:
 		bool(geometry.get("sized", false)))
 	_check("вёрстка: арт заполняет кадр без пустых полей",
 		bool(geometry.get("fills", false)))
+	_check("комикс: в кадре только картинки-слои, без UI-облачков",
+		_no_ui_bubbles_in_frames(comic))
 
 	await _check_comic_geometry_stability()
 
-	# Пауза перед новым кадром: последняя реплика кадра не открывает следующий
+	# Пауза перед новым кадром: последний шаг кадра не открывает следующий
 	# кадр мгновенно — ждём PANEL_HOLD секунд, и клик прерывает ожидание.
 	comic.play()
 	await get_tree().process_frame
 	var steps_in_panel := comic.current_panel_steps()
 	for i in range(steps_in_panel):
 		comic.advance()
-	_check("комикс: после последней реплики кадра ждём, а не открываем следующий",
+	_check("комикс: после последнего шага кадра ждём, а не открываем следующий",
 		comic.is_awaiting_panel() and comic.visible_panels() == 1)
 	_check("комикс: ожидание подкреплено таймером PANEL_HOLD",
 		comic.get("_hold_tween") != null)
@@ -360,90 +371,44 @@ func _check_comic_direct() -> void:
 	await get_tree().process_frame
 
 
-## Высота каждой плашки задана по полному тексту реплики и не меняется между
-## шагами. Проверяем на живом экземпляре: шагаем по кадру 02 (две реплики)
-## и сверяем высоты облачков до/после.
-func _check_bubble_sizes_stable() -> bool:
-	var packed := load(COMIC_SCENE) as PackedScene
-	if packed == null:
-		return false
-	var comic: IntroComic = packed.instantiate()
-	add_child(comic)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	comic.play()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	while comic.visible_panels() < 2 and comic.is_playing():
-		comic.advance()
-		await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var first := _bubble_heights(comic)
-	var steps_ok := true
-	var guard := 0
-	while comic.visible_panels() == 2 and guard < 40:
-		comic.advance()
-		await get_tree().process_frame
-		await get_tree().process_frame
-		if _bubble_heights(comic) != first:
-			steps_ok = false
-		guard += 1
-	comic.queue_free()
-	await get_tree().process_frame
-	return steps_ok
-
-
-## Высоты всех облачек видимого кадра (в порядке добавления).
-func _bubble_heights(comic: IntroComic) -> Array:
-	var heights: Array = []
+## В кадрах не должно быть панелей-облачков: только TexturedRect-слои.
+func _no_ui_bubbles_in_frames(comic: ComicPlayer) -> bool:
 	var page_host := comic.get_node("Root/Stage/PageHost") as Control
 	if page_host == null:
-		return heights
+		return false
 	for page_node in page_host.get_children():
 		var page := page_node as Control
 		if page == null or not page.visible:
 			continue
-		for child in page.get_children():
-			if not (child is MarginContainer):
-				continue
-			for inner in child.get_children():
-				var grid := inner as GridContainer
-				if grid == null:
-					continue
-				for frame_node in grid.get_children():
-					var frame := frame_node as Control
-					if not frame.visible:
-						continue
-					for margin in frame.get_children():
-						for art_node in margin.get_children():
-							var art := art_node as Control
-							if art == null:
-								continue
-							for bubble_node in art.get_children():
-								if bubble_node is PanelContainer:
-									heights.append(
-										(bubble_node as Control).custom_minimum_size.y)
-				return heights
-	return heights
+		for frame_node in _page_frames(page):
+			var frame := frame_node as Control
+			var art := _frame_art(frame)
+			if art == null:
+				return false
+			for child in art.get_children():
+				if child is PanelContainer:
+					return false
+				var rect := child as TextureRect
+				if rect == null:
+					return false
+	return true
 
 
-## Геометрия не должна «догонять» layout: при пошаговом раскрытии текста
-## кадры остаются на своих местах, а высота арта не меняется, потому что
-## резерв текста рассчитан заранее. Проверяем на отдельном экземпляре.
+## Геометрия не должна «догонять» layout: при пошаговом раскрытии слоёв
+## кадры остаются на своих местах, а высота арта не меняется.
 func _check_comic_geometry_stability() -> void:
-	print("-- IntroComic: стабильность сетки --")
+	print("-- ComicPlayer: стабильность сетки --")
 	var packed := load(COMIC_SCENE) as PackedScene
 	if packed == null:
 		_fail("комикс: сцена для проверки стабильности загружена")
 		return
-	var comic: IntroComic = packed.instantiate()
+	var comic: ComicPlayer = packed.instantiate()
 	add_child(comic)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	comic.play()
 	# Кадр проявляется твином PANEL_FADE — без паузы он ещё прозрачен.
-	await get_tree().create_timer(IntroComic.PANEL_FADE + 0.15).timeout
+	await get_tree().create_timer(ComicPlayer.PANEL_FADE + 0.15).timeout
 
 	var start := _comic_frame_state(comic)
 	# Кадры выезжают по очереди: на старте открыт и виден только первый.
@@ -474,21 +439,16 @@ func _check_comic_geometry_stability() -> void:
 		if now.get("arts", []) != start.get("arts", []):
 			arts_changed = true
 		guard += 1
-	_check("комикс: смена реплик не сдвигает кадр",
+	_check("комикс: смена слоёв не сдвигает кадр",
 		not boxes_changed and guard > 0)
-	_check("комикс: смена реплик не сжимает арт", not arts_changed)
-
-	# Высота плашек фиксируется по полному тексту реплики: новое предложение
-	# не должно растягивать облачко или рамку мыслей.
-	_check("комикс: размер плашки не зависит от текущего шага",
-		await _check_bubble_sizes_stable())
+	_check("комикс: смена слоёв не сжимает арт", not arts_changed)
 
 	comic.queue_free()
 	await get_tree().process_frame
 
 
 ## Позиции и размеры кадров видимой страницы + высоты их областей арта.
-func _comic_frame_state(comic: IntroComic) -> Dictionary:
+func _comic_frame_state(comic: ComicPlayer) -> Dictionary:
 	var state := {"boxes": [], "arts": [], "count": 0, "visible": 0}
 	var page_host := comic.get_node("Root/Stage/PageHost") as Control
 	if page_host == null:
@@ -522,7 +482,7 @@ func _comic_art_height(frame: Control) -> float:
 
 
 ## Крутим advance(), пока не откроется нужное число кадров.
-func _advance_until_panel(comic: IntroComic, target: int) -> void:
+func _advance_until_panel(comic: ComicPlayer, target: int) -> void:
 	var guard := 0
 	while comic.visible_panels() < target and comic.is_playing() and guard < 200:
 		comic.advance()
@@ -530,7 +490,7 @@ func _advance_until_panel(comic: IntroComic, target: int) -> void:
 
 
 ## Добиваем шаги последнего кадра, не закрывая комикс.
-func _advance_until_all_steps(comic: IntroComic) -> void:
+func _advance_until_all_steps(comic: ComicPlayer) -> void:
 	var guard := 0
 	while comic.steps_visible() < comic.step_count() and comic.is_playing() and guard < 200:
 		comic.advance()
@@ -539,7 +499,7 @@ func _advance_until_all_steps(comic: IntroComic) -> void:
 
 ## Геометрия видимой страницы: пересечения, выход за страницу, заполнение арта.
 ## Скрытые страницы не проходят layout, поэтому их не трогаем.
-func _comic_geometry(comic: IntroComic) -> Dictionary:
+func _comic_geometry(comic: ComicPlayer) -> Dictionary:
 	var result := {"clip": true, "overlaps": 0, "outside": 0,
 		"sized": true, "fills": true, "art_ratio": 0.0}
 	var page_host := comic.get_node("Root/Stage/PageHost") as Control
@@ -710,7 +670,7 @@ func _check_main_flow() -> void:
 
 	var start: StartScreen = main.get_node("StartScreen")
 	var box: DialogueBox = main.get_node("DialogueBox")
-	var comic: IntroComic = main.get_node("IntroComic")
+	var comic: ComicPlayer = main.get_node("ComicPlayer")
 	var narration: NarrationBox = main.get_node("NarrationBox")
 	var toast: CornerToast = main.get_node("CornerToast")
 	var bark: CornerToast = main.get_node("BarkToast")
@@ -804,6 +764,42 @@ func _check_main_flow() -> void:
 	await get_tree().process_frame
 	_check("main: загрузка уровня сбрасывает low-pass",
 		not audio.is_intercom_filter_active() and audio.current_cutoff() > 15000.0)
+
+	# 7. Победа на V: сначала стыковой комикс floor2, затем лифт.
+	main.call("_load_level", LevelRegistry.index_of("level_05"))
+	await get_tree().process_frame
+	narration.close()
+	main.call("_advance_level")
+	await get_tree().process_frame
+	_check("main: после V запускается стыковой комикс floor2",
+		comic.is_playing() and comic.comic_id() == "floor2"
+			and comic.page_count() >= 1 and comic.panel_count() >= 2)
+	comic.skip()
+	await get_tree().create_timer(0.5).timeout
+	_check("main: после floor2 открылся лифт", hud.is_elevator_visible())
+	hud.hide_elevator()
+	# Повторный вызов не показывает комикс второй раз — сразу лифт.
+	main.call("_advance_level")
+	await get_tree().process_frame
+	_check("main: floor2 показывается один раз за сессию",
+		not comic.is_playing() and hud.is_elevator_visible())
+	hud.hide_elevator()
+
+	# 8. Победа на X: сначала финальный комикс, затем экран «Демо пройдено».
+	main.call("_load_level", LevelRegistry.index_of("level_10"))
+	await get_tree().process_frame
+	narration.close()
+	main.call("_advance_level")
+	await get_tree().process_frame
+	_check("main: после X запускается финальный комикс",
+		comic.is_playing() and comic.comic_id() == "finale"
+			and comic.panel_count() >= 3)
+	_check("main: экран финала ещё не показан под комиксом",
+		not hud.is_complete_visible())
+	comic.skip()
+	await get_tree().create_timer(0.5).timeout
+	_check("main: после финального комикса показан экран «Демо пройдено»",
+		hud.is_complete_visible())
 
 	main.queue_free()
 	await get_tree().process_frame

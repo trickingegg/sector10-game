@@ -53,7 +53,7 @@ together with portals into six acts.
 | Debug: previous / next level | `[` / `]` |
 | Elevator overlay: pick floor | `1` / `2` |
 | Dismiss final overlay | `Enter` |
-| Intro comic: next text step (then next panel) | `Space` / `Enter` / LMB / gamepad `A` |
+| Comic (intro / floor2 / finale): next layer (then next panel) | `Space` / `Enter` / LMB / gamepad `A` |
 | Intro comic: skip the whole comic | `Esc` / gamepad `Start` / `B` |
 
 Movement is bound through the Input Map on physical keycodes, so it does not depend
@@ -95,9 +95,9 @@ godot --headless --path . --quit-after 180 res://scenes/main/main.tscn   # smoke
 | `run_level_checks.gd` | BFS route and remaining temperature for every level against the design doc | every level `OK` |
 | `test_solver.tscn` | solver, undo after a move and after a defeat | all checks pass |
 | `test_stage2.tscn` | 3D diorama: board, platform, HUD, heat visuals, spark exhaust, perimeter walls | 214 checks |
-| `test_stage3.tscn` | characters, portraits, dialogues, audio, elevator overlay | 163 checks |
+| `test_stage3.tscn` | characters, portraits, dialogues, audio, elevator overlay | 173 checks |
 | `test_stage4.tscn` | main screen integration and Input Map | 39 checks |
-| `test_narrative.tscn` | intro comic steps/layout, intros, entry toasts, radio barks, intercom low-pass, input gates | 93 checks |
+| `test_narrative.tscn` | comics (intro/floor2/finale), intros, entry toasts, radio barks, intercom low-pass, input gates | 125 checks |
 
 ## Project layout
 
@@ -108,15 +108,16 @@ scenes/main/        entry point and screen flow
 scenes/board/       board_3d.gd: grid, walls, props, portals, heaters
 scenes/platform/    platform_3d.gd: platform, coils, sparks, aim highlight
 scenes/ui/          HUD, dialogue box, narration box (intro/intercom), corner toast, start screen
-scenes/             intro_comic.gd: fully opaque 2-page intro comic
+scenes/             comic_player.gd: reusable comic player (image layers, no UI bubbles)
 scenes/audio/       audio manager (music, SFX, beat sync, aim/intercom low-pass)
 scenes/debug/       headless test scenes
 scripts/ui/         portraits
 data/levels/        level definitions (JSON, 0-based coordinates)
 data/localization/  ru / en strings
 data/dialogues/     starter radio dialogues (proto_dialogues.json)
-data/narrative/     narrative.json, barks.json, comic.json
-assets/comic/       panel_01..08.png (procedural placeholders are used when missing)
+data/narrative/     narrative.json, barks.json
+data/comics/        intro.json, floor2.json, finale.json
+assets/comic/       intro/, floor2/, finale/: panel_XX_base + layer PNGs (placeholders when missing)
 tests/              level and stage checks
 docs/               export guide, simulator reference, AI integration notes
 ```

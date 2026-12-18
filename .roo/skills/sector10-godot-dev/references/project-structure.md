@@ -5,7 +5,7 @@ data/levels/level_XX.json     уровни (0-based!): level_01..level_10 + leve
 data/dialogues/proto_dialogues.json  стартовые радиодиалоги (level_01 — Алиса, level_06 — Борис)
 data/narrative/narrative.json  intro / entry_toast / intercom_1 / intercom_2 по 10 уровням
 data/narrative/barks.json      реактивные реплики: drywall, heater, jam, cold/hot delivery
-data/narrative/comic.json      вступительный комикс: 2 страницы x 4 кадра, плашки
+data/comics/*.json            комиксы (intro, floor2, finale): страницы, кадры, шаги-слои
 data/localization/{ru,en}.json
 scripts/core/grid_simulator.gd  вся игровая логика, class_name GridSimulator
 scripts/core/level_solver.gd    BFS + validate_sequence, class_name LevelSolver
@@ -19,9 +19,9 @@ scenes/ui/hud.{gd,tscn}         HUD: температура, номер уров
 scenes/ui/dialogue_box.{gd,tscn} стартовый радиодиалог: панель, портреты, typewriter
 scenes/ui/narration_box.{gd,tscn}  интро и интерком: 2 портрета, typewriter, [L] 1->2->1
 scenes/ui/corner_toast.{gd,tscn}   угловая плашка: тост входа (3.0 с) / барк (2.7 с, кулдаун 25 с)
-scenes/intro_comic.{gd,tscn}       непрозрачный комикс на PLAY: 2 страницы, PNG или placeholder
+scenes/comic_player.{gd,tscn}      ComicPlayer: переиспользуемый комикс-плеер (слои-картинки, без UI-облачков)
 scenes/audio/audio_manager.{gd,tscn} музыка 125 BPM, SFX, шины Music/SFX, low-pass (aim/intercom)
-assets/comic/.gitkeep           сюда кладутся panel_01.png..panel_08.png (иначе placeholder)
+assets/comic/<id>/              panel_XX_base.png + слои panel_XX_N.png (иначе placeholder)
 scenes/debug/test_solver.{gd,tscn}  смоук: солвер по I–X + секрет 1.5, undo, подогреватели, realtime
 scenes/debug/test_stage2.{gd,tscn}  headless-проверки диорамы (доска/платформа/HUD)
 scenes/debug/test_stage3.{gd,tscn}  headless-проверки персонажей, диалогов, звука, лифта

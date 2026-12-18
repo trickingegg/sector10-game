@@ -1,0 +1,123 @@
+{
+  "id": "floor2",
+  "title": "Спуск на полигон",
+  "art_dir": "res://assets/comic/floor2/",
+  "pages": [
+    {
+      "title": "Спуск в полигон",
+      "layout": "side_by_side",
+      "bgm_hint": "comic_tense_theme",
+      "panels": [
+        {
+          "index": 1,
+          "title": "Лифт едет вниз",
+          "voice_id": "",
+          "sfx_id": "comic_dock",
+          "steps": [
+            {
+              "text": "Лифт едет вниз, и в зеркале кабины отражается курьер с красным терморюкзаком. За крышкой индикатор медленно ползёт к 50°C.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_dock"
+            },
+            {
+              "text": "Этаж второй. Там заправляет Борис — завхоз, у которого кофе в одной руке, а нервы на честном слове.",
+              "who": "alice",
+              "speaker": "Алиса",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Отлично. Значит, перегородки ему ломать тоже нельзя.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "title": "Борис на связи",
+          "voice_id": "",
+          "sfx_id": "comic_intercom",
+          "steps": [
+            {
+              "text": "Кто-кто?! Курьер? В полигон?! Алиса, ты зачем пустила его к моим турелям?!",
+              "who": "boris",
+              "speaker": "Борис",
+              "voice_id": "",
+              "sfx_id": "comic_intercom"
+            },
+            {
+              "text": "Борис, спокойно! Он доставляет пиццу директору Марго. Горячей.",
+              "who": "alice",
+              "speaker": "Алиса",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Горячей! У меня тут поворотные круги, лазеры и полмиллиона за стендом! Ладно, пусть только не трогает испытательные турели.",
+              "who": "boris",
+              "speaker": "Борис",
+              "voice_id": "",
+              "sfx_id": "comic_intercom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Полигон",
+      "layout": "two_stacked",
+      "bgm_hint": "comic_action_theme",
+      "panels": [
+        {
+          "index": 3,
+          "title": "Двери открываются",
+          "voice_id": "",
+          "sfx_id": "comic_spark",
+          "steps": [
+            {
+              "text": "Двери лифта разъезжаются, и под полом вспыхивает голубая кромка экспериментальной платформы.",
+              "who": "alice",
+              "speaker": "Алиса",
+              "voice_id": "",
+              "sfx_id": "comic_spark"
+            },
+            {
+              "text": "Кстати, между этажами есть секретное Межэтажье 1.5. Если по пути к нему всё пройдешь тёплым — откроется.",
+              "who": "alice",
+              "speaker": "Алиса",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            },
+            {
+              "text": "Тёплым? Пицца уже 60. Поехали.",
+              "who": "courier",
+              "speaker": "Курьер",
+              "voice_id": "",
+              "sfx_id": "comic_voice"
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "title": "Навстречу Борису",
+          "voice_id": "",
+          "sfx_id": "comic_platform",
+          "steps": [
+            {
+              "text": "Стой! Ты куда на моей платформе?! ...А, это та самая экспериментальная. Ну хоть не на моей.",
+              "who": "boris",
+              "speaker": "Борис",
+              "voice_id": "",
+              "sfx_id": "comic_platform"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
